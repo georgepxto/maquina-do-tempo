@@ -66,3 +66,12 @@ def test_reconhece_uma_razao():
     assert not diz_a_razao("Permite mostrar todos os dispositivos ou somente um")
     assert not diz_a_razao("um ícone para cada aparelho, só um por vez, attached to the taskbar")
     assert not diz_a_razao("")
+
+
+def test_instrucao_de_uso_nao_e_razao():
+    a = trecho("- Passe o mouse para ver todos os aparelhos\n- Lê menos vezes para economizar bateria")
+    codigo = trecho("@@ -1 +1 @@\n+let mut force_bt = false;\n", "a.rs")
+
+    razoes = possiveis_razoes([a, codigo], "por que a bateria é lida menos vezes?", 5)
+
+    assert [r.texto for r in razoes] == ["Lê menos vezes para economizar bateria"]

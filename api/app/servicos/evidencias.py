@@ -16,10 +16,13 @@ from app.servicos.busca import extrair_termos
 # de uma novidade ("permite escolher a cor") passe por motivo. Na dúvida, a resposta fica como
 # "pista", que é o erro menos grave: esconder um motivo é melhor que inventar um.
 MARCAS_DE_RAZAO = re.compile(
-    r"\b(porque|pois|por isso|ja que|uma vez que|devido|para (?:nao|que|\w+[aeio]r)|senao|entao|"
-    r"evit\w*|imped\w*|exig\w*|dispens\w*|obrigatori\w*|because|since|so that|in order to|"
-    r"caus\w*|forc\w*|avoid\w*|prevent\w*|otherwise|requir\w*|instead of|rather than|due to|costs?)\b"
+    r"\b(porque|pois|por isso|ja que|uma vez que|devido|para (?:nao|que)|senao|entao|"
+    r"no lugar d[aeo]s?|em vez d[aeo]s?|evit\w*|imped\w*|exig\w*|dispens\w*|obrigatori\w*|because|since|so that|in order to|"
+    r"caus\w*|forc(?:a|am|ou|ava|ando|ing|ed|es)|avoid\w*|prevent\w*|otherwise|requir\w*|instead of|rather than|due to|costs?)\b"
 )
+# "Para" com um verbo tanto dá a razão ("para economizar memória") quanto descreve uma função
+# ("menu para mostrar os aparelhos"). Só vale se a frase tratar do que foi perguntado.
+MARCA_FRACA = re.compile(r"\bpara \w+[aeio]r\b")
 COMENTARIO = re.compile(r"(?://[/!]?|#+|--|/\*+|\*+/?|<!--)\s*")
 TAMANHO_MAXIMO = 400
 
@@ -36,7 +39,8 @@ class Frase:
 
 
 def diz_a_razao(frase: str) -> bool:
-    return MARCAS_DE_RAZAO.search(_sem_acento(frase)) is not None
+    texto = _sem_acento(frase)
+    return bool(MARCAS_DE_RAZAO.search(texto) or MARCA_FRACA.search(texto))
 
 
 def separar_frases(trecho: dict[str, Any]) -> list[Frase]:
@@ -82,14 +86,21 @@ def separar_frases(trecho: dict[str, Any]) -> list[Frase]:
 
 
 def possiveis_razoes(trechos: list[dict[str, Any]], pergunta: str, maximo: int) -> list[Frase]:
-    """As frases que podem dizer um motivo, começando pelas mais ligadas à pergunta."""
+    """As frases que podem dizer um motivo, começando pelas mais ligadas à pergunta.
+
+    Uma palavra em comum vale quatro posições na busca. Assim, a razão que está no melhor trecho
+    não some da lista só por usar outras palavras.
+    """
     termos = set(extrair_termos(pergunta))
-    unicas: dict[str, tuple[tuple[int, int], Frase]] = {}
+    unicas: dict[str, tuple[int, Frase]] = {}
     for posicao, trecho in enumerate(trechos):
         for frase in separar_frases(trecho):
             if not diz_a_razao(frase.texto):
                 continue
-            nota = (-len(termos & set(extrair_termos(frase.texto))), posicao)
+            comuns = len(termos & set(extrair_termos(frase.texto)))
+            if not comuns and not MARCAS_DE_RAZAO.search(_sem_acento(frase.texto)):
+                continue
+            nota = posicao - 4 * comuns
             chave = " ".join(re.findall(r"\w+", frase.texto.casefold()))
             # A mesma frase pode aparecer em vários commits. Vale quem a escreveu primeiro, e
             # não quem a apagou.

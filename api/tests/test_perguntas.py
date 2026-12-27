@@ -23,13 +23,13 @@ def llm(api, github, monkeypatch):
 
     def usar(
         resposta="Resposta.", frase=0, trechos=(1,), mudou="Usa cache.",
-        tipo="motivo", completa="", buscas=(), commits=(), encontrou=False,
+        tipo="motivo", completa="", buscas=(), commits=(), encontrou=False, nomes=(),
     ):  # fmt: skip
         def perguntar(sistema, usuario, formato):
             campos = formato.model_fields
             if "tipo" in campos:
                 entendidas.append(usuario)
-                return formato(pergunta=completa, tipo=tipo, buscas=list(buscas))
+                return formato(pergunta=completa, tipo=tipo, buscas=list(buscas), nomes=list(nomes))
             chamadas.append(usuario)
             if "commits" in campos:
                 return formato(commits=list(commits), encontrou=encontrou, resposta=resposta)
@@ -138,7 +138,7 @@ def test_quando_usa_a_linha_do_tempo(api, llm):
     dados = perguntar(api, "quando o arquivo mudou de nome?").json()
 
     assert (dados["situacao"], dados["resposta"]) == ("respondido", "Mudou em 01/02/2026.")
-    assert [e["titulo"] for e in dados["evidencias"]] == ["Cria o leitor", "Renomeia o leitor"]
+    assert [e["titulo"] for e in dados["evidencias"]] == ["Renomeia o leitor"]
     assert f"01/02/2026 [{segundo}] Renomeia o leitor" in chamadas[0]
     assert "Total de commits: 3, de 01/01/2026 a 01/03/2026" in chamadas[0]
     assert "Ana Júlia (3)" in chamadas[0]
@@ -159,9 +159,11 @@ def test_linha_do_tempo_respeita_a_data_limite(api, llm):
 
 
 def test_por_que_sem_citacao_ainda_tenta_a_historia(api, llm):
-    llm("O cache saiu em 01/03/2026.", trechos=(), commits=[codigos(api)[2]], encontrou=True)
+    llm("O cache saiu em 01/03/2026 para melhorar a leitura.", trechos=(), commits=[codigos(api)[2]], encontrou=True)
 
-    assert perguntar(api).json()["situacao"] == "respondido"
+    dados = perguntar(api).json()
+    assert dados["situacao"] == "pista"
+    assert dados["resposta"] == "O cache saiu em 01/03/2026. Não encontrei o motivo escrito no histórico."
 
 
 def test_conversa_completa_a_pergunta(api, llm):
@@ -218,3 +220,72 @@ def test_commit_apontado_pela_llm_precisa_de_outro_sinal(api, llm):
     titulos = [e["titulo"] for e in perguntar(api).json()["evidencias"]]
 
     assert "Renomeia o leitor" in titulos
+
+
+def test_pergunta_sobre_um_periodo_so_ve_o_periodo(api, llm):
+    chamadas = llm("Mudou de nome.", tipo="historia", commits=codigos(api), encontrou=True)
+
+    dados = perguntar(api, "o que mudou no leitor em fevereiro?").json()
+
+    assert "COMMITS DO PERÍODO 01/02/2026 a 28/02/2026: 1\n" in chamadas[0]
+    assert "Cria o leitor" not in chamadas[0].split("COMMITS DO PERÍODO")[1]
+    assert {e["titulo"] for e in dados["evidencias"]} <= {"Renomeia o leitor"}
+
+
+def test_nome_que_nunca_existiu(api, llm):
+    chamadas = llm("", tipo="historia", nomes=["three.js", "inventado pela LLM"])
+
+    dados = perguntar(api, "quando o three.js foi adicionado?").json()
+
+    assert '"three.js": não aparece em nenhum commit' in chamadas[0] and "inventado" not in chamadas[0]
+    assert dados["situacao"] == "respondido"
+    assert dados["resposta"].startswith('Não há sinal de "three.js" no histórico')
+
+
+def test_nome_no_codigo_nao_prova_que_o_projeto_usa(api, llm):
+    chamadas = llm("Lê [abcdef0] arquivos.", tipo="projeto", nomes=["disco"], encontrou=True)
+
+    dados = perguntar(api, "funciona com qualquer disco?").json()
+
+    assert "FATOS CALCULADOS" not in chamadas[0]
+    assert dados["resposta"] == "Lê arquivos."
+
+
+@pytest.mark.parametrize(
+    ("texto", "esperado"),
+    [
+        ("Saiu em maio. Os commits são [91f4ff5] e [ff5e67f].", "Saiu em maio."),
+        ("Mudou no commit de 20/06/2026 com o código d95c018, que trocou a base do site inteiro por outra.",
+         "Mudou no commit de 20/06/2026, que trocou a base do site inteiro por outra."),
+        ("Tem 1234567890 linhas e 140991 testes.", "Tem 1234567890 linhas e 140991 testes."),
+        ("Usa a fachada (facade) e cache.", "Usa a fachada (facade) e cache."),
+    ],
+)  # fmt: skip
+def test_codigos_saem_do_texto(texto, esperado):
+    from app.servicos.perguntas import _sem_codigos
+
+    assert _sem_codigos(texto) == esperado
+
+
+def test_a_mensagem_inteira_vai_junto(api, github, llm, monkeypatch):
+    from app.servicos import busca
+
+    original = busca.buscar
+    monkeypatch.setattr(busca, "buscar", lambda *a, **k: [t for t in original(*a, **k) if t["texto"] == "Cria o leitor"])
+    chamadas = llm("Porque era lento.", frase=1)
+
+    assert perguntar(api, "por que criaram o leitor?").json()["situacao"] == "registrado"
+    assert "1. Usa cache porque a leitura do disco era lenta." in chamadas[0]
+
+
+def test_parece_de_fora_mas_o_historico_fala_disso(api, llm):
+    llm("O cache saiu em 01/03/2026.", tipo="fora", encontrou=True)
+
+    assert perguntar(api, "remove o cache da leitura do disco").json()["situacao"] == "respondido"
+
+
+def test_motivo_afirmado_sem_prova_sai_do_texto(api, llm):
+    llm("O motivo foi agradar os clientes. O cache saiu para substituí-lo por outro.", trechos=(),
+        commits=[codigos(api)[2]], encontrou=True)  # fmt: skip
+
+    assert perguntar(api).json()["resposta"] == "O cache saiu. Não encontrei o motivo escrito no histórico."
