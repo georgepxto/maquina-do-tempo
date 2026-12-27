@@ -1,0 +1,57 @@
+"""Formato dos dados que entram e saem da API."""
+
+import re
+from datetime import datetime
+from enum import Enum
+
+from pydantic import BaseModel, Field, field_validator
+
+# Só aceita https://github.com/dono/nome, com ".git" ou "/" opcionais no final.
+# No Dia 3 este endereço vai para o comando "git clone", por isso a regra é rígida.
+ENDERECO_GITHUB = re.compile(
+    r"https://github\.com/"
+    r"(?P<dono>[A-Za-z0-9][A-Za-z0-9-]{0,38})/"
+    r"(?P<nome>[A-Za-z0-9._-]{1,100}?)"
+    r"(?:\.git)?/?"
+)
+
+
+def separar_endereco(url: str) -> tuple[str, str]:
+    """Devolve (dono, nome) ou levanta ValueError se o endereço não servir."""
+    achado = ENDERECO_GITHUB.fullmatch(url)
+    if achado is None or achado["nome"] in {".", "..", ".git"}:
+        raise ValueError("Use um endereço no formato https://github.com/dono/nome")
+    return achado["dono"], achado["nome"]
+
+
+class Status(str, Enum):
+    na_fila = "na_fila"
+    importando = "importando"
+    pronto = "pronto"
+    erro = "erro"
+
+
+class RepositorioEntrada(BaseModel):
+    """O que o cliente envia."""
+
+    url: str = Field(
+        max_length=200,
+        examples=["https://github.com/georgepxto/wireless-battery-rust"],
+    )
+
+    @field_validator("url")
+    @classmethod
+    def validar_url(cls, valor: str) -> str:
+        valor = valor.strip()
+        separar_endereco(valor)
+        return valor
+
+
+class RepositorioSaida(BaseModel):
+    """O que a API devolve."""
+
+    id: int
+    dono: str
+    nome: str
+    status: Status
+    criado_em: datetime

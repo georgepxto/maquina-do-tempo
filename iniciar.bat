@@ -1,0 +1,52 @@
+@echo off
+rem Prepara o ambiente, sobe o banco no Docker e inicia a API.
+cd /d "%~dp0"
+
+if not exist ".env" copy ".env.example" ".env" >nul
+
+docker info >nul 2>nul
+if errorlevel 1 (
+    echo O Docker nao esta rodando. Abra o Docker Desktop, espere iniciar e tente de novo.
+    pause
+    exit /b 1
+)
+
+echo Subindo o banco. Na primeira vez, o download demora um pouco...
+docker compose up -d --wait
+if errorlevel 1 (
+    echo.
+    echo O banco nao subiu. Veja o erro acima.
+    pause
+    exit /b 1
+)
+
+cd api
+if not exist ".venv\Scripts\python.exe" (
+    echo Criando o ambiente virtual...
+    where py >nul 2>nul && (py -3 -m venv .venv) || (python -m venv .venv)
+)
+if not exist ".venv\Scripts\python.exe" (
+    echo.
+    echo Nao foi possivel criar o ambiente. Confira se o Python esta instalado.
+    pause
+    exit /b 1
+)
+
+echo Conferindo as dependencias...
+".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -q -r requirements.txt
+if errorlevel 1 (
+    echo.
+    echo A instalacao das dependencias falhou. Veja o erro acima.
+    pause
+    exit /b 1
+)
+
+rem Abre a documentacao no navegador depois de alguns segundos.
+start "" /min cmd /c "timeout /t 5 /nobreak >nul & start http://127.0.0.1:8000/docs"
+
+echo.
+echo API em http://127.0.0.1:8000/docs  -  para parar: Ctrl+C
+echo O banco continua rodando. Para desligar: docker compose stop
+set PYTHONUTF8=1
+".venv\Scripts\python.exe" -m fastapi dev app/main.py
+pause

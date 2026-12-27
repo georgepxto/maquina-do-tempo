@@ -1,0 +1,25 @@
+name: maquina-do-tempo
+
+services:
+  banco:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?crie o arquivo .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?crie o arquivo .env}
+      POSTGRES_DB: ${POSTGRES_DB:?crie o arquivo .env}
+    ports:
+      # 127.0.0.1: só este computador acessa. A 5433 evita conflito com outro Postgres.
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      # Os dados ficam neste volume e sobrevivem ao container.
+      - dados_do_banco:/var/lib/postgresql/data
+      # O Postgres executa este arquivo só na primeira vez, com o volume vazio.
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  dados_do_banco:
