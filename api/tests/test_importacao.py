@@ -60,9 +60,18 @@ def test_arquivos(api, github):
     api.post("/repositorios", json=URL)
 
     assert api.get("/repositorios/1/arquivos").json() == [
-        {"caminho": "novo.txt", "commits": 2, "existe": True},
-        {"caminho": "some.txt", "commits": 2, "existe": False},
+        # Conta desde quando se chamava antigo.txt.
+        {"caminho": "novo.txt", "commits": 3, "existe": True, "gerado": False, "ordens": [1, 2, 3]},
+        {"caminho": "some.txt", "commits": 2, "existe": False, "gerado": False, "ordens": [1, 3]},
     ]
+
+
+def test_arquivo_de_lock_vem_marcado(api, github):
+    github.escrever("package-lock.json", "{}\n")
+    github.commit("Instala")
+    api.post("/repositorios", json=URL)
+
+    assert api.get("/repositorios/1/arquivos").json()[0]["gerado"] is True
 
 
 def test_falha_guarda_o_motivo_e_permite_tentar_de_novo(api, github):

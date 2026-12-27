@@ -8,6 +8,7 @@ from app.banco import pool
 from app.modelos import ArquivoSaida, CommitDetalhe, CommitResumo
 from app.rotas.repositorios import NAO_ENCONTRADO, IdRepositorio, obter
 from app.servicos.busca import NOMES_DO_ARQUIVO
+from app.servicos.git import gerado_por_ferramenta
 
 router = APIRouter(
     prefix="/repositorios/{repositorio_id}", tags=["linha do tempo"], responses=NAO_ENCONTRADO
@@ -84,31 +85,41 @@ def buscar_commit(repositorio_id: IdRepositorio, hash_: Hash) -> CommitDetalhe:
 
 @router.get("/arquivos")
 def listar_arquivos(repositorio_id: IdRepositorio) -> list[ArquivoSaida]:
-    """Arquivos do projeto. Quem foi renomeado aparece só com o nome atual."""
+    """Arquivos do projeto. Quem foi renomeado aparece com o nome atual e a história toda."""
     with pool.connection() as conexao:
         obter(conexao, repositorio_id)
         # Vale o último acontecimento de cada caminho. "saiu" é o nome antigo de um
         # arquivo renomeado.
         linhas = conexao.execute(
             """
-            WITH eventos AS (
-                SELECT m.caminho, c.ordem, m.tipo
+            WITH RECURSIVE toques AS (
+                SELECT m.caminho, m.caminho_antigo, m.tipo, c.ordem
                 FROM mudancas m JOIN commits c ON c.id = m.commit_id
                 WHERE c.repositorio_id = %(id)s
+            ), eventos AS (
+                SELECT caminho, ordem, tipo FROM toques
                 UNION ALL
-                SELECT m.caminho_antigo, c.ordem, 'saiu'
-                FROM mudancas m JOIN commits c ON c.id = m.commit_id
-                WHERE c.repositorio_id = %(id)s AND m.caminho_antigo IS NOT NULL
-            ), resumo AS (
-                SELECT caminho,
-                       count(*) FILTER (WHERE tipo <> 'saiu') AS commits,
-                       (array_agg(tipo ORDER BY ordem DESC, (tipo = 'saiu')))[1] AS ultimo
+                SELECT caminho_antigo, ordem, 'saiu' FROM toques WHERE caminho_antigo IS NOT NULL
+            ), atuais AS (
+                SELECT caminho, (array_agg(tipo ORDER BY ordem DESC, (tipo = 'saiu')))[1] AS ultimo
                 FROM eventos GROUP BY caminho
+            ), nomes (atual, caminho) AS (
+                SELECT caminho, caminho FROM atuais WHERE ultimo <> 'saiu'
+                UNION
+                SELECT n.atual, t.caminho_antigo
+                FROM nomes n JOIN toques t ON t.caminho = n.caminho
+                WHERE t.caminho_antigo IS NOT NULL
             )
-            SELECT caminho, commits, ultimo <> 'removido' AS existe
-            FROM resumo WHERE ultimo <> 'saiu'
-            ORDER BY caminho
+            SELECT n.atual AS caminho, a.ultimo <> 'removido' AS existe,
+                   count(DISTINCT t.ordem) AS commits,
+                   array_agg(DISTINCT t.ordem ORDER BY t.ordem) AS ordens
+            FROM nomes n
+            JOIN atuais a ON a.caminho = n.atual
+            JOIN toques t ON t.caminho = n.caminho
+            GROUP BY n.atual, a.ultimo ORDER BY n.atual
             """,
             {"id": repositorio_id},
         ).fetchall()
-    return [ArquivoSaida.model_validate(linha) for linha in linhas]
+    return [
+        ArquivoSaida.model_validate(linha | {"gerado": gerado_por_ferramenta(linha["caminho"])}) for linha in linhas
+    ]

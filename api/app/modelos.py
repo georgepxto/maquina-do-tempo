@@ -96,6 +96,8 @@ class ArquivoSaida(BaseModel):
     caminho: str
     commits: int
     existe: bool = Field(description="Falso se o arquivo já foi removido")
+    gerado: bool = Field(description="Arquivo de lock ou minificado, que ninguém escreve")
+    ordens: list[int] = Field(description="Ordem de cada commit que mexeu no arquivo")
 
 
 class TrechoEncontrado(BaseModel):

@@ -44,6 +44,8 @@ export interface RepoFile {
   caminho: string
   commits: number
   existe: boolean
+  gerado: boolean
+  ordens: number[]
 }
 
 export type Verdict = 'registrado' | 'pista' | 'respondido' | 'nao_encontrado'

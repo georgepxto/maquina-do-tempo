@@ -5,6 +5,11 @@ const general = [
 ]
 
 const samples: Record<string, string[]> = {
+  'georgepxto/portfolio': [
+    'Quando mudou para Astro?',
+    'Por que a página travava?',
+    'Quando entrou a versão em inglês?',
+  ],
   'georgepxto/wireless-battery-rust': [
     'Por que o Bluetooth parou de usar a busca do Windows?',
     'Por que a licença mudou para GPL-3.0?',

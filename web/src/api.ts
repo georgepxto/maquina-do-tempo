@@ -39,10 +39,7 @@ export const api = {
   repo: (id: number) => request<Repo>(`/repositorios/${id}`),
   importRepo: (url: string) => request<Repo>('/repositorios', post({ url })),
   removeRepo: (id: number) => request<void>(`/repositorios/${id}`, { method: 'DELETE' }),
-  commits: (id: number, file?: string) =>
-    request<Commit[]>(
-      `/repositorios/${id}/commits${file ? `?arquivo=${encodeURIComponent(file)}` : ''}`,
-    ),
+  commits: (id: number) => request<Commit[]>(`/repositorios/${id}/commits`),
   commit: (id: number, hash: string) => request<CommitDetail>(`/repositorios/${id}/commits/${hash}`),
   files: (id: number) => request<RepoFile[]>(`/repositorios/${id}/arquivos`),
   ask: (id: number, question: Question) =>

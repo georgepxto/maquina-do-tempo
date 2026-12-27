@@ -168,7 +168,7 @@ erDiagram
 | POST | `/repositorios/{id}/atualizar` | Busca só os commits novos | Chave | 14 |
 | GET | `/repositorios/{id}/commits` | Linha do tempo; aceita `?arquivo=` | Público | 4 |
 | GET | `/repositorios/{id}/commits/{hash}` | Um commit com os diffs | Público | 4 |
-| GET | `/repositorios/{id}/arquivos` | Arquivos para o filtro | Público | 4 |
+| GET | `/repositorios/{id}/arquivos` | Arquivos e os commits que mexeram em cada um | Público | 4 |
 | GET | `/repositorios/{id}/busca?texto=` | Trechos mais parecidos, sem a LLM | Público, com limite | 5 |
 | POST | `/repositorios/{id}/perguntas` | Pergunta; aceita `arquivo` e `ate` | Público, com limite | 6 |
 | GET | `/repositorios/{id}/resumo?desde=` | Resumo do período | Chave | 14 |
@@ -182,14 +182,20 @@ erDiagram
 | Tela | O que tem |
 |---|---|
 | **Início** | Repositórios importados, com número de commits e período. No PC, também o campo de importar e o andamento |
-| **Linha do tempo** | Gráfico de commits, controle de tempo, filtro de arquivo, perguntas e resposta com a situação |
-| **Commit** | Mensagem completa, arquivos alterados e diff colorido |
+| **Importação** | O tronco cresce, um anel por commit, assim que o histórico chega |
+| **Tronco** | Perguntas, resposta com a situação e as provas, filtro de arquivo e controle de tempo |
+| **Um anel** | O commit de perto: mensagem completa, arquivos alterados e diff, com o trecho citado marcado |
+| **Arquivos** | Uma faixa por arquivo, mostrando em quais commits ele mudou |
+| **Comparar** | O projeto em duas datas, lado a lado, e o que mudou entre elas |
 
-- Clicar em um commit citado leva o controle de tempo até ele.
+- Cada repositório é um tronco. Anel grosso é commit grande, e faixa escura é tempo parado.
+- Um canvas só, atrás de todas as páginas, desenha o tronco (`web/src/lib/stage.ts`). Cada página reserva um espaço, e a câmera voa de um para o outro.
+- Laranja marca só o que está em foco: a prova de uma resposta, o anel aberto ou o arquivo escolhido.
+- Clicar em uma prova abre o anel do commit.
 - Perguntar com o tempo no passado busca só até aquela data.
 - Estados que toda tela precisa ter: carregando, vazio, erro e IA fora do ar.
 - Precisa funcionar no celular e pelo teclado.
-- As cores e a tipografia seguem as do seu portfólio.
+- Quem pede menos movimento no sistema vê tudo já no lugar, sem animação.
 
 ## 7. Pastas
 
