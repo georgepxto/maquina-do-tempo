@@ -7,6 +7,7 @@ import { Home } from './pages/Home'
 import { Commit } from './pages/repository/Commit'
 import { Compare } from './pages/repository/Compare'
 import { Files } from './pages/repository/Files'
+import { History } from './pages/repository/History'
 import { Questions } from './pages/repository/Questions'
 import { Repository } from './pages/repository/Repository'
 
@@ -24,6 +25,7 @@ export function App() {
       <Route path="/" element={<Home />} />
       <Route path="/repositorios/:id" element={<Repository />}>
         <Route index element={<Questions />} />
+        <Route path="commits" element={<History />} />
         <Route path="commits/:hash" element={<Commit />} />
         <Route path="arquivos" element={<Files />} />
         <Route path="comparar" element={<Compare />} />

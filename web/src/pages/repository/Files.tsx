@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../../api'
 import { Notice } from '../../components/Notice'
 import { TrunkSlot } from '../../components/Stage'
@@ -66,7 +66,7 @@ function Cores({ files }: { files: RepoFile[] }) {
       <div className="cores">
         <h1>Onde cada arquivo mudou</h1>
         <p className="lead">
-          Cada faixa é uma amostra tirada do tronco, da origem até hoje. Laranja é um commit que mexeu naquele arquivo.
+          Cada faixa vai do primeiro commit até hoje. Laranja é um commit que mexeu no arquivo.
         </p>
         <input
           className="core-search"
@@ -118,18 +118,21 @@ function Cores({ files }: { files: RepoFile[] }) {
             : `Foi em ${formatDay(first.data)}.`}
           {!selected.existe && ' O arquivo já foi removido.'}
         </p>
+        <h3>Mudanças neste arquivo</h3>
+        <ul className="touches" key={selected.caminho} tabIndex={0} aria-label={`Mudanças em ${selected.caminho}`}>
+          {[...lit].reverse().map((ring) => (
+            <li key={ring}>
+              <Link
+                to={`/repositorios/${repo.id}/commits/${commits[ring]!.hash}`}
+                state={{ from: pathname + search, path: selected.caminho }}
+              >
+                <span>{formatDay(commits[ring]!.data)}</span>
+                {commits[ring]!.titulo}
+              </Link>
+            </li>
+          ))}
+        </ul>
         <div className="actions">
-          <button
-            type="button"
-            className="secondary"
-            onClick={() =>
-              navigate(`/repositorios/${repo.id}/commits/${latest.hash}`, {
-                state: { from: pathname + search, path: selected.caminho },
-              })
-            }
-          >
-            Ver a última mudança
-          </button>
           <button
             type="button"
             className="secondary"
@@ -138,7 +141,7 @@ function Cores({ files }: { files: RepoFile[] }) {
               navigate(`/repositorios/${repo.id}`)
             }}
           >
-            Perguntar sobre ele
+            Perguntar sobre este arquivo
           </button>
         </div>
       </div>

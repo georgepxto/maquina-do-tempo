@@ -14,9 +14,14 @@ export interface Shared {
   repo: Repo
   commits: Commit[]
   trunk: Trunk
-  /** Posição do commit até onde a resposta pode olhar. */
-  index: number
-  setIndex: (index: number) => void
+  /** O anel escolhido no tronco. */
+  selected: number | null
+  setSelected: (ring: number | null) => void
+  /** Até qual commit a resposta pode olhar. Vazio usa o histórico inteiro. */
+  limit: number | null
+  setLimit: (ring: number | null) => void
+  search: string
+  setSearch: (text: string) => void
   file: string | null
   setFile: (file: string | null) => void
   answers: Answer[]
@@ -69,8 +74,9 @@ export function Repository() {
 }
 
 function Workspace({ repo, commits }: { repo: Repo; commits: Commit[] }) {
-  const last = commits.length - 1
-  const [index, setIndex] = useState(last)
+  const [selected, setSelected] = useState<number | null>(null)
+  const [limit, setLimit] = useState<number | null>(null)
+  const [search, setSearch] = useState('')
   const [file, setFile] = useState<string | null>(null)
   const [answers, setAnswers] = useState<Answer[]>([])
   const [shown, setShown] = useState<number | null>(null)
@@ -82,7 +88,7 @@ function Workspace({ repo, commits }: { repo: Repo; commits: Commit[] }) {
       api.ask(repo.id, {
         texto,
         arquivo: file,
-        ate: index < last ? commits[index]!.data : null,
+        ate: limit === null ? null : commits[limit]!.data,
         conversa: answers
           .slice(0, Math.min(3, conversationSize))
           .reverse()
@@ -111,8 +117,12 @@ function Workspace({ repo, commits }: { repo: Repo; commits: Commit[] }) {
     repo,
     commits,
     trunk,
-    index,
-    setIndex,
+    selected,
+    setSelected,
+    limit,
+    setLimit,
+    search,
+    setSearch,
     file,
     setFile,
     answers,
@@ -134,7 +144,10 @@ function Workspace({ repo, commits }: { repo: Repo; commits: Commit[] }) {
         </a>
         <nav aria-label="Telas do repositório">
           <NavLink to={base} end className={tab(base)}>
-            Tronco
+            Perguntar
+          </NavLink>
+          <NavLink to={`${base}/commits`} end className={tab(`${base}/commits`)}>
+            Commits
           </NavLink>
           <NavLink to={`${base}/arquivos`} className={tab(`${base}/arquivos`)}>
             Arquivos

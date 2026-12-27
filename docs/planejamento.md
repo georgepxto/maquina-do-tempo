@@ -183,16 +183,19 @@ erDiagram
 |---|---|
 | **Início** | Repositórios importados, com número de commits e período. No PC, também o campo de importar e o andamento |
 | **Importação** | O tronco cresce, um anel por commit, assim que o histórico chega |
-| **Tronco** | Perguntas, resposta com a situação e as provas, filtro de arquivo e controle de tempo |
-| **Um anel** | O commit de perto: mensagem completa, arquivos alterados e diff, com o trecho citado marcado |
+| **Perguntar** | Perguntas, resposta com a situação e as provas, filtro de arquivo e de data, e o tronco para escolher um commit |
+| **Commits** | Todos os commits, com busca por título, data ou código |
+| **Um commit** | O commit de perto: mensagem completa, arquivos alterados e diff, com o trecho citado marcado |
 | **Arquivos** | Uma faixa por arquivo, mostrando em quais commits ele mudou |
 | **Comparar** | O projeto em duas datas, lado a lado, e o que mudou entre elas |
 
 - Cada repositório é um tronco. Anel grosso é commit grande, e faixa escura é tempo parado.
 - Um canvas só, atrás de todas as páginas, desenha o tronco (`web/src/lib/stage.ts`). Cada página reserva um espaço, e a câmera voa de um para o outro.
 - Laranja marca só o que está em foco: a prova de uma resposta, o anel aberto ou o arquivo escolhido.
-- Clicar em uma prova abre o anel do commit.
-- Perguntar com o tempo no passado busca só até aquela data.
+- No tronco, passar o mouse mostra o commit, clicar escolhe e só então dá para abrir: os anéis são finos, e um clique errado não pode trocar a tela.
+- Os nomes na tela são os do Git (commit, arquivo). O tronco é o desenho, não o vocabulário.
+- Limitar a resposta a uma data é sempre um botão, e o limite aparece dentro do campo da pergunta.
+- No commit aberto, as setas trocam de commit e Esc volta.
 - Estados que toda tela precisa ter: carregando, vazio, erro e IA fora do ar.
 - Precisa funcionar no celular e pelo teclado.
 - Quem pede menos movimento no sistema vê tudo já no lugar, sem animação.

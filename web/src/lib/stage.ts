@@ -556,7 +556,7 @@ export class Stage {
       ctx.stroke(shapes.disc(scene.focus))
     }
     ctx.strokeStyle = '#ff8a3c'
-    ctx.lineWidth = 4.5 / radius
+    ctx.lineWidth = ((scene.lit?.length ?? 0) > 12 ? 1.6 : 4.5) / radius
     actor.lit.forEach((lit, k) => {
       if (lit < 0.02) return
       ctx.globalAlpha = alpha * lit

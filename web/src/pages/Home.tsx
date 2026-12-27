@@ -85,7 +85,7 @@ function Tree({ repo, commits }: { repo: Repo; commits: Commit[] | undefined }) 
         <strong>{repo.nome}</strong>
         <span>de {repo.dono}</span>
         <span>
-          {plural(repo.total_commits, 'anel', 'anéis')}, {formatDay(repo.primeiro_commit!)} a{' '}
+          {plural(repo.total_commits, 'commit', 'commits')}, {formatDay(repo.primeiro_commit!)} a{' '}
           {formatDay(repo.ultimo_commit!)}
         </span>
         {isReading(repo) && <span>{readingText(repo)}</span>}

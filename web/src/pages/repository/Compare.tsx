@@ -39,6 +39,16 @@ function Halves() {
   const a = commits[since]!
   const b = commits[until]!
   const days = Math.round((Date.parse(b.data) - Date.parse(a.data)) / 864e5)
+  const newest = Date.parse(commits[last]!.data)
+  const presets = [
+    { name: 'Última semana', days: 7 },
+    { name: 'Último mês', days: 30 },
+    { name: 'Desde o começo', days: Infinity },
+  ].map((preset) => {
+    // O retrato de antes do período: o último commit que ficou de fora dele.
+    const inside = commits.findIndex((commit) => newest - Date.parse(commit.data) <= preset.days * 864e5)
+    return { name: preset.name, from: Math.max(0, Math.min(last - 1, inside - 1)) }
+  })
   const size = (commit: (typeof commits)[number]) => commit.adicionadas + commit.removidas
   const biggest = [...period]
     .sort((x, y) => size(y) - size(x))
@@ -56,10 +66,23 @@ function Halves() {
       <div className="side compare">
         <h1>{days > 0 ? `O que cresceu em ${plural(days, 'dia', 'dias')}` : 'O que cresceu em menos de um dia'}</h1>
         <p className="lead">
-          {plural(period.length, 'anel novo', 'anéis novos')} entre as duas datas. Entraram{' '}
+          {plural(period.length, 'commit novo', 'commits novos')} entre as duas datas. Entraram{' '}
           {plural(period.reduce((sum, c) => sum + c.adicionadas, 0), 'linha', 'linhas')} e saíram{' '}
           {formatNumber(period.reduce((sum, c) => sum + c.removidas, 0))}.
         </p>
+        <div className="presets" role="group" aria-label="Escolher o período">
+          {presets.map((preset) => (
+            <button
+              key={preset.name}
+              type="button"
+              className="secondary"
+              aria-pressed={since === preset.from && until === last}
+              onClick={() => move(preset.from, last)}
+            >
+              {preset.name}
+            </button>
+          ))}
+        </div>
         <h2>Maiores mudanças no período</h2>
         <ul className="biggest">
           {biggest.map((commit) => (
@@ -88,8 +111,8 @@ function Halves() {
       <div className="trunk-side">
         <TrunkSlot repoId={repo.id} className="trunk-slot" scene={{ trunk, view: 'compare', since, until, lit }} />
         <div className="sides">
-          <Side id="since" commit={a} value={since} max={last} onChange={(k) => move(Math.min(k, until - 1), until)} />
-          <Side id="until" commit={b} value={until} max={last} onChange={(k) => move(since, Math.max(k, since + 1))} />
+          <Side id="since" name="Antes" commit={a} value={since} max={last} onChange={(k) => move(Math.min(k, until - 1), until)} />
+          <Side id="until" name="Depois" commit={b} value={until} max={last} onChange={(k) => move(since, Math.max(k, since + 1))} />
         </div>
       </div>
     </main>
@@ -98,16 +121,20 @@ function Halves() {
 
 interface SideProps {
   id: string
+  name: string
   commit: { data: string; titulo: string; total_linhas: number }
   value: number
   max: number
   onChange: (value: number) => void
 }
 
-function Side({ id, commit, value, max, onChange }: SideProps) {
+function Side({ id, name, commit, value, max, onChange }: SideProps) {
   return (
     <div>
-      <label htmlFor={id}>{formatDay(commit.data)}</label>
+      <label htmlFor={id}>
+        <span className="side-name">{name}</span>
+        {formatDay(commit.data)}
+      </label>
       <p className="side-title">{commit.titulo}</p>
       <p className="muted">{plural(commit.total_linhas, 'linha no projeto', 'linhas no projeto')}</p>
       <input
