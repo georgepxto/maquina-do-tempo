@@ -27,7 +27,8 @@ def buscar_trechos(
 ) -> list[TrechoEncontrado]:
     with pool.connection() as conexao:
         obter(conexao, repositorio_id)
-    vetor = embeddings.gerar_um(texto)  # sem segurar uma conexão enquanto a IA trabalha
+    with embeddings.respondendo():
+        vetor = embeddings.gerar_um(texto)  # sem segurar uma conexão enquanto a IA trabalha
     with pool.connection() as conexao:
         linhas = busca.buscar(conexao, repositorio_id, texto, vetor, limite, modo=modo)
     return [TrechoEncontrado.model_validate(linha) for linha in linhas]

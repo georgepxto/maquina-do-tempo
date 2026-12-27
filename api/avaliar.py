@@ -47,6 +47,9 @@ def main() -> int:
         if repositorio is None:
             print(f"Importe https://github.com/{nome} antes de avaliar.")
             return 1
+        if repositorio["trechos_lidos"] < repositorio["trechos_total"]:
+            print("A leitura do repositório ainda não terminou. Espere e rode de novo.")
+            return 1
 
         acertos = inventados = 0
         for pergunta in dados[grupo]:

@@ -5,6 +5,9 @@ diferentes não podem ser comparados.
 """
 
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
+from threading import Condition
 
 import httpx
 
@@ -17,6 +20,36 @@ registro = logging.getLogger("uvicorn.error")
 DIMENSOES = 1024  # do bge-m3; a coluna "embedding" do banco tem o mesmo tamanho
 LOTE = 32
 TODAS_AS_CAMADAS = 99
+
+_vez = Condition()
+_perguntas = 0  # quantas estão sendo respondidas agora
+
+
+class ModeloFalhou(ErroIA):
+    """O Ollama respondeu, mas não conseguiu processar nenhum dos textos."""
+
+
+@contextmanager
+def respondendo() -> Iterator[None]:
+    """Segura a leitura em segundo plano enquanto alguém espera uma resposta.
+
+    A LLM e este modelo não cabem juntos na placa de vídeo. Sem a pausa, um tiraria o
+    outro da memória a cada lote, e a pergunta demoraria muito mais.
+    """
+    global _perguntas
+    with _vez:
+        _perguntas += 1
+    try:
+        yield
+    finally:
+        with _vez:
+            _perguntas -= 1
+            _vez.notify_all()
+
+
+def esperar_perguntas() -> None:
+    with _vez:
+        _vez.wait_for(lambda: _perguntas == 0)
 
 
 def gerar(textos: list[str], na_placa: bool = True) -> list[list[float] | None]:
@@ -37,7 +70,7 @@ def gerar(textos: list[str], na_placa: bool = True) -> list[list[float] | None]:
     if falhas:
         registro.warning("%s de %s trechos ficaram sem embedding", falhas, len(textos))
     if textos and falhas == len(textos):
-        raise ErroIA("O modelo de embeddings não conseguiu processar os textos")
+        raise ModeloFalhou("O modelo de embeddings não conseguiu processar os textos")
     return vetores
 
 

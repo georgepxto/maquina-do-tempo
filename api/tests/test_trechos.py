@@ -62,3 +62,20 @@ def test_ignora_lock_e_renomeacao_sem_mudanca():
     renomeado = Mudanca("b.py", "renomeado", 0, 0, "a.py", "diff --git a/a.py b/b.py\nrename from a.py\n")
 
     assert len(quebrar(commit(lock, renomeado))) == 1
+
+
+def test_commit_gigante_calcula_so_o_que_mais_explica(monkeypatch):
+    from app.servicos import trechos
+
+    monkeypatch.setattr(trechos, "LIMITE_POR_COMMIT", 4)
+
+    def arquivo(nome, linha):
+        return Mudanca(nome, "adicionado", 60, 0, diff="diff\n@@ -0,0 +1 @@\n" + f"+{linha}\n" * 60)
+
+    todos = quebrar(commit(arquivo("a.py", "x = 1" + "0" * 40), arquivo("b.py", "# explica" + "o" * 40), arquivo("c.md", "Texto" + "o" * 40)))
+    calculados = [t for t in todos if t.calcular]
+
+    assert sum(t.mudanca is not None for t in calculados) == 4
+    assert {t.mudanca for t in calculados} == {None, 0, 1, 2}  # todo arquivo tem ao menos um
+    assert sum(t.mudanca == 0 for t in calculados) == 1  # código sem comentário fica por último
+    assert len(todos) > len(calculados)

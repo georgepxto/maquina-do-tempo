@@ -3,18 +3,19 @@
 Roda em segundo plano, depois que a API já respondeu. Por isso nenhum erro pode
 escapar daqui: não há mais ninguém esperando a resposta, e o motivo precisa ficar
 gravado no repositório.
+
+Aqui o histórico é só gravado, o que leva segundos. Quem calcula os embeddings é o
+leitura.py, com o repositório já aberto na tela.
 """
 
 import logging
-from collections.abc import Iterator
 from threading import Lock
 
 from psycopg import Connection, OperationalError
 
 from app.banco import pool
-from app.servicos import embeddings
+from app.servicos import leitura
 from app.servicos.git import Commit, ErroGit, clonar, ler_branch, ler_commits, ler_leia_me
-from app.servicos.ollama import ErroIA
 from app.servicos.trechos import Trecho, quebrar
 
 registro = logging.getLogger("uvicorn.error")
@@ -27,7 +28,7 @@ def importar(repositorio_id: int) -> None:
     with _vez:
         try:
             _importar(repositorio_id)
-        except (ErroGit, ErroIA) as erro:
+        except ErroGit as erro:
             _marcar_erro(repositorio_id, str(erro))
         except Exception:
             registro.exception("Falha ao importar o repositório %s", repositorio_id)
@@ -46,12 +47,11 @@ def _importar(repositorio_id: int) -> None:
     if linha is None:  # foi apagado enquanto esperava na fila
         return
 
-    # Sem conexão aberta aqui: o clone e os embeddings podem levar minutos.
+    # Sem conexão aberta aqui: o clone pode levar minutos.
     with clonar(linha["dono"], linha["nome"]) as pasta:
         branch, commits = ler_branch(pasta), ler_commits(pasta)
         leia_me = ler_leia_me(pasta)
     trechos = [quebrar(commit) for commit in commits]
-    vetores = iter(embeddings.gerar([t.texto for do_commit in trechos for t in do_commit]))
 
     # Tudo em uma transação só: ou entra o histórico inteiro, ou não entra nada.
     with pool.connection() as conexao:
@@ -62,7 +62,7 @@ def _importar(repositorio_id: int) -> None:
             return
         conexao.execute("DELETE FROM commits WHERE repositorio_id = %s", [repositorio_id])
         for ordem, (commit, do_commit) in enumerate(zip(commits, trechos, strict=True), start=1):
-            _gravar_commit(conexao, repositorio_id, ordem, commit, do_commit, vetores)
+            _gravar_commit(conexao, repositorio_id, ordem, commit, do_commit)
         conexao.execute(
             """
             UPDATE repositorios
@@ -72,6 +72,7 @@ def _importar(repositorio_id: int) -> None:
             """,
             [branch, commits[-1].hash, leia_me, repositorio_id],
         )
+    leitura.acordar()
 
 
 def _gravar_commit(
@@ -80,7 +81,6 @@ def _gravar_commit(
     ordem: int,
     commit: Commit,
     trechos: list[Trecho],
-    vetores: Iterator[list[float] | None],
 ) -> None:
     commit_id = conexao.execute(
         """
@@ -108,8 +108,8 @@ def _gravar_commit(
     with conexao.cursor() as cursor:
         cursor.executemany(
             """
-            INSERT INTO trechos (commit_id, mudanca_id, origem, texto, embedding)
-            VALUES (%s, %s, %s, %s, %s::vector)
+            INSERT INTO trechos (commit_id, mudanca_id, origem, texto, calcular)
+            VALUES (%s, %s, %s, %s, %s)
             """,
             [
                 (
@@ -117,7 +117,7 @@ def _gravar_commit(
                     None if t.mudanca is None else mudancas_ids[t.mudanca],
                     "mensagem" if t.mudanca is None else "diff",
                     t.texto,
-                    next(vetores),
+                    t.calcular,
                 )
                 for t in trechos
             ],

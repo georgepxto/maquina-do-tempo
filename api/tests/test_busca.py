@@ -37,8 +37,6 @@ def test_ia_fora_do_ar(api, github, monkeypatch):
     monkeypatch.setattr(embeddings, "gerar", falhar)
 
     assert api.get("/repositorios/1/busca", params={"texto": "um"}).status_code == 503
-    api.post("/repositorios", json={"url": "https://github.com/ana/outro"})
-    assert api.get("/repositorios/2").json()["erro"] == "O Ollama está fora do ar"
 
 
 def test_repositorio_inexistente(api):

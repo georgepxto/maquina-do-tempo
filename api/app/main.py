@@ -9,6 +9,7 @@ from psycopg import OperationalError
 
 from app.banco import aplicar_migracoes, pool
 from app.rotas import busca, commits, perguntas, repositorios
+from app.servicos import leitura
 from app.servicos.importacao import marcar_interrompidas
 from app.servicos.limites import LimiteAtingido
 from app.servicos.ollama import ErroIA
@@ -20,14 +21,16 @@ async def ciclo_de_vida(_: FastAPI) -> AsyncIterator[None]:
     pool.open()
     aplicar_migracoes()
     marcar_interrompidas()
+    leitura.iniciar()
     yield
+    leitura.parar()
     pool.close()
 
 
 app = FastAPI(
     title="Máquina do Tempo do Código",
     description="Importa o histórico de um repositório e responde por que o código mudou.",
-    version="0.7.0",
+    version="0.8.0",
     lifespan=ciclo_de_vida,
 )
 

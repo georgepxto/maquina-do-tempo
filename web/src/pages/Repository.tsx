@@ -10,6 +10,7 @@ import { Moment } from '../components/Moment'
 import { Notice } from '../components/Notice'
 import { Timeline } from '../components/Timeline'
 import { Wordmark } from '../components/Wordmark'
+import { isReading, readingText } from '../lib/format'
 import { samplesFor } from '../lib/samples'
 import type { Answer, Commit, Evidence, Repo } from '../types'
 
@@ -21,7 +22,7 @@ export function Repository() {
     queryKey: ['repo', id],
     queryFn: () => api.repo(id),
     refetchInterval: ({ state }) =>
-      state.data && ['na_fila', 'importando'].includes(state.data.status) ? 1500 : false,
+      state.data && (['na_fila', 'importando'].includes(state.data.status) || isReading(state.data)) ? 1500 : false,
   })
   const ready = repo.data?.status === 'pronto'
   const commits = useQuery({
@@ -186,6 +187,7 @@ function TimeMachine({ repo, commits }: { repo: Repo; commits: Commit[] }) {
             onPresent={() => goTo(last)}
             pending={ask.isPending}
             onAsk={submit}
+            reading={isReading(repo) ? readingText(repo) : null}
             continuing={conversationSize > 0 && !ask.isPending}
             onRestart={() => setConversationSize(0)}
           />

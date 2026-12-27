@@ -6,6 +6,7 @@ pequenos ficam com um assunto só.
 """
 
 import re
+from collections import Counter
 from dataclasses import dataclass
 
 from app.servicos.git import Commit, gerado_por_ferramenta
@@ -13,11 +14,19 @@ from app.servicos.git import Commit, gerado_por_ferramenta
 TAMANHO = 800  # caracteres
 SOBREPOSICAO = 150  # o fim de um trecho se repete no começo do próximo
 
+# Um commit que traz o projeto inteiro gera milhares de trechos, e calcular todos levava
+# minutos. Os que passam do limite continuam no banco e são achados pela busca por palavra.
+LIMITE_POR_COMMIT = 400  # trechos de código com embedding
+
+DOCUMENTO = re.compile(r"\.(?:md|mdx|rst|txt)$", re.IGNORECASE)
+COMENTARIO = re.compile(r"^[+ ]\s*(?://|#|--|/\*|\*|<!--)[/*!]*\s", re.MULTILINE)
+
 
 @dataclass
 class Trecho:
     texto: str
     mudanca: int | None = None  # posição em commit.mudancas; None na mensagem
+    calcular: bool = True  # se vai ganhar um embedding
 
 
 def quebrar(commit: Commit) -> list[Trecho]:
@@ -34,7 +43,33 @@ def quebrar(commit: Commit) -> list[Trecho]:
         cabecalho = f"Arquivo: {mudanca.caminho}\n"
         for parte in dividir(_sem_cabecalho(mudanca.diff)):
             trechos.append(Trecho(cabecalho + parte, posicao))
+    _escolher(trechos, commit)
     return trechos
+
+
+def _escolher(trechos: list[Trecho], commit: Commit) -> None:
+    """Em um commit gigante, deixa o embedding para os trechos que mais explicam.
+
+    Primeiro o começo de cada arquivo, depois documentos e código comentado, depois o
+    resto. Os arquivos se revezam, para um só não ocupar todas as vagas.
+    """
+    de_codigo = [t for t in trechos if t.mudanca is not None]
+    if len(de_codigo) <= LIMITE_POR_COMMIT:
+        return
+
+    vistos: Counter[int] = Counter()
+    ordem = []
+    for trecho in de_codigo:
+        no_arquivo = vistos[trecho.mudanca]
+        vistos[trecho.mudanca] += 1
+        explica = DOCUMENTO.search(commit.mudancas[trecho.mudanca].caminho) or COMENTARIO.search(
+            trecho.texto
+        )
+        grupo = 0 if no_arquivo == 0 else 1 if explica else 2
+        ordem.append((grupo, no_arquivo, trecho.mudanca, trecho))
+    ordem.sort(key=lambda item: item[:3])
+    for *_, trecho in ordem[LIMITE_POR_COMMIT:]:
+        trecho.calcular = False
 
 
 def _assuntos(corpo: str) -> list[str]:

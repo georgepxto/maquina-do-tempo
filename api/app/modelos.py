@@ -54,11 +54,13 @@ class RepositorioSaida(BaseModel):
     dono: str
     nome: str
     status: Status
-    erro: str | None = Field(description="Motivo da falha, quando o status é erro")
+    erro: str | None = Field(description="Motivo da falha na importação ou na leitura")
     branch: str | None
     total_commits: int
     primeiro_commit: datetime | None
     ultimo_commit: datetime | None
+    trechos_total: int = Field(description="Trechos que devem ganhar embedding")
+    trechos_lidos: int = Field(description="Quantos já ganharam; a leitura segue depois do pronto")
     criado_em: datetime
 
 

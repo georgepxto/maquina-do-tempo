@@ -103,7 +103,7 @@ def embeddings_de_mentira(textos, na_placa=True):
 @pytest.fixture
 def github(api, repo, monkeypatch):
     """Troca o GitHub pelo repositório do teste e o Ollama por embeddings de mentira."""
-    from app.servicos import embeddings, importacao
+    from app.servicos import embeddings, importacao, leitura
     from app.servicos.git import _clonar_endereco
 
     @contextmanager
@@ -113,4 +113,6 @@ def github(api, repo, monkeypatch):
 
     monkeypatch.setattr(importacao, "clonar", clonar)
     monkeypatch.setattr(embeddings, "gerar", embeddings_de_mentira)
+    # Sem a thread: a leitura termina antes de a importação devolver a resposta.
+    monkeypatch.setattr(leitura, "acordar", leitura.calcular_pendentes)
     return repo

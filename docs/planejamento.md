@@ -56,6 +56,8 @@ A importação leva tempo, então a API responde na hora e o front-end consulta 
 
 - Merges entram só com a mensagem, porque o diff repetiria os commits que eles juntam.
 - Ficam de fora dos embeddings: arquivos binários, minificados e de lock (`Cargo.lock`, `package-lock.json`).
+- O histórico é gravado primeiro e a tela já abre. Os embeddings são calculados depois, em segundo plano, e continuam de onde pararam se a API reiniciar.
+- Cada commit tem até 400 trechos de código com embedding: o começo de cada arquivo, documentos e código comentado vêm antes. O resto é achado pela busca por palavra.
 - Arquivo renomeado guarda o caminho antigo, para o histórico não se perder.
 
 ### Responder uma pergunta

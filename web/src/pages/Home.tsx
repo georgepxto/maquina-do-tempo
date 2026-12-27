@@ -6,7 +6,7 @@ import { api } from '../api'
 import { Notice } from '../components/Notice'
 import { Skyline } from '../components/Skyline'
 import { Wordmark } from '../components/Wordmark'
-import { formatDay, plural } from '../lib/format'
+import { formatDay, isReading, plural, readingText } from '../lib/format'
 import type { Repo } from '../types'
 
 const canImport = import.meta.env.DEV
@@ -17,7 +17,7 @@ export function Home() {
     queryKey: ['repos'],
     queryFn: api.repos,
     staleTime: 0,
-    refetchInterval: ({ state }) => (state.data?.some(isBusy) ? 1500 : false),
+    refetchInterval: ({ state }) => (state.data?.some((repo) => isBusy(repo) || isReading(repo)) ? 1500 : false),
   })
 
   return (
@@ -102,9 +102,10 @@ function RepoRow({ repo }: { repo: Repo }) {
             : isBusy(repo)
               ? repo.status === 'na_fila'
                 ? 'Na fila para importar'
-                : 'Importando o histórico. Pode levar alguns minutos.'
+                : 'Baixando o histórico'
               : repo.erro}
         </p>
+        {isReading(repo) && <p>{readingText(repo)}</p>}
       </div>
       {canImport && repo.status === 'erro' && (
         <div className="repo-actions">
@@ -116,7 +117,7 @@ function RepoRow({ repo }: { repo: Repo }) {
           </button>
         </div>
       )}
-      {isBusy(repo) && <span className="repo-progress" aria-hidden="true" />}
+      {(isBusy(repo) || (isReading(repo) && !repo.erro)) && <span className="repo-progress" aria-hidden="true" />}
     </li>
   )
 }

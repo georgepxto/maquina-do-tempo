@@ -1,3 +1,5 @@
+import type { Repo } from '../types'
+
 const number = new Intl.NumberFormat('pt-BR')
 const day = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
 const longDay = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -18,6 +20,13 @@ export function dateParts(iso: string) {
     year: String(date.getFullYear()),
   }
 }
+
+export const isReading = (repo: Repo) => repo.status === 'pronto' && repo.trechos_lidos < repo.trechos_total
+
+export const readingText = (repo: Repo) =>
+  repo.erro
+    ? `Leitura parada: ${repo.erro}. Nova tentativa em instantes.`
+    : `Lendo o código: ${formatNumber(repo.trechos_lidos)} de ${plural(repo.trechos_total, 'trecho', 'trechos')}.`
 
 export const plural = (count: number, one: string, many: string) =>
   `${formatNumber(count)} ${count === 1 ? one : many}`

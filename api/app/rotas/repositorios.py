@@ -24,7 +24,12 @@ SELECT_REPOSITORIOS = """
     SELECT r.id, r.dono, r.nome, r.status, r.erro, r.branch, r.criado_em,
            count(c.id) AS total_commits,
            min(c.data) AS primeiro_commit,
-           max(c.data) AS ultimo_commit
+           max(c.data) AS ultimo_commit,
+           (SELECT count(*) FROM trechos t JOIN commits x ON x.id = t.commit_id
+            WHERE x.repositorio_id = r.id AND t.calcular) AS trechos_total,
+           (SELECT count(*) FROM trechos t JOIN commits x ON x.id = t.commit_id
+            WHERE x.repositorio_id = r.id AND t.calcular
+              AND t.embedding IS NOT NULL) AS trechos_lidos
     FROM repositorios r
     LEFT JOIN commits c ON c.repositorio_id = r.id
 """

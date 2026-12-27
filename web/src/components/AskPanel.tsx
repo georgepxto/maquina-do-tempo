@@ -12,11 +12,12 @@ interface Props {
   onPresent: () => void
   pending: boolean
   onAsk: (text: string) => void
+  reading: string | null
   continuing: boolean
   onRestart: () => void
 }
 
-export function AskPanel({ files, file, onFile, samples, past, onPresent, pending, onAsk, continuing, onRestart }: Props) {
+export function AskPanel({ files, file, onFile, samples, past, onPresent, pending, onAsk, reading, continuing, onRestart }: Props) {
   const [text, setText] = useState('')
   const [error, setError] = useState('')
   const [fileText, setFileText] = useState('')
@@ -104,6 +105,10 @@ export function AskPanel({ files, file, onFile, samples, past, onPresent, pendin
           {pending ? 'Procurando' : 'Perguntar'}
         </button>
       </div>
+
+      {reading && (
+        <p className="past-note">{reading} Você já pode perguntar, mas a resposta pode sair incompleta.</p>
+      )}
 
       {past && (
         <p className="past-note">

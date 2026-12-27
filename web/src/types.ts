@@ -10,6 +10,8 @@ export interface Repo {
   total_commits: number
   primeiro_commit: string | null
   ultimo_commit: string | null
+  trechos_total: number
+  trechos_lidos: number
 }
 
 export interface Commit {

@@ -9,6 +9,7 @@ from app.banco import pool
 from app.modelos import Evidencia, PerguntaEntrada, PerguntaSaida, Status
 from app.rotas.repositorios import NAO_ENCONTRADO, IdRepositorio, obter
 from app.seguranca import Protegida, Visitante
+from app.servicos import embeddings
 from app.servicos.limites import contar_pergunta
 from app.servicos.perguntas import Consulta, responder
 
@@ -36,15 +37,15 @@ def perguntar(
         contar_pergunta(visitante)
 
     # Sem segurar uma conexão do banco enquanto a LLM escreve.
-    resultado = responder(
-        Consulta(
-            repositorio_id,
-            entrada.texto,
-            entrada.arquivo,
-            entrada.ate,
-            [(c.pergunta, c.resposta) for c in entrada.conversa],
-        )
+    consulta = Consulta(
+        repositorio_id,
+        entrada.texto,
+        entrada.arquivo,
+        entrada.ate,
+        [(c.pergunta, c.resposta) for c in entrada.conversa],
     )
+    with embeddings.respondendo():
+        resultado = responder(consulta)
     evidencias = [Evidencia.model_validate(e) for e in resultado.evidencias]
 
     with pool.connection() as conexao:
