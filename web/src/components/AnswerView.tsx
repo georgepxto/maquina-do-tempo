@@ -1,7 +1,8 @@
 import { BookOpen, CircleCheck, CircleHelp, CircleSlash, type LucideIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { formatDay, shortHash } from '../lib/format'
 import type { Answer, Evidence, Verdict } from '../types'
+import { Mark } from './Mark'
 
 const verdicts: Record<Verdict, { icon: LucideIcon; title: string; detail: string }> = {
   registrado: {
@@ -46,13 +47,13 @@ export function AnswerView({ answer, selected, onEvidence }: Props) {
             : detail}
         </span>
       </p>
-      {answer.situacao !== 'nao_encontrado' && <p className="answer-text">{answer.resposta}</p>}
+      {answer.situacao !== 'nao_encontrado' && <AnswerText text={answer.resposta} />}
       {answer.evidencias.length > 0 && (
         <ol className="evidence">
-          {answer.evidencias.map((evidence) => {
+          {answer.evidencias.map((evidence, i) => {
             const key = `${evidence.hash}-${evidence.citacao}`
             return (
-              <li key={key}>
+              <li key={key} style={{ '--order': i } as CSSProperties}>
                 <button type="button" aria-pressed={selected === key} onClick={() => onEvidence(evidence)}>
                   <q className={evidence.origem === 'diff' ? 'mono' : undefined}>{evidence.citacao.replace(/^[-+*•]\s+/, '')}</q>
                   <span className="evidence-source">
@@ -69,6 +70,19 @@ export function AnswerView({ answer, selected, onEvidence }: Props) {
   )
 }
 
+function AnswerText({ text }: { text: string }) {
+  const words = text.split(' ')
+  return (
+    <p className="answer-text">
+      {words.map((word, i) => (
+        <span key={i} style={{ '--at': i / words.length } as CSSProperties}>
+          {word}{' '}
+        </span>
+      ))}
+    </p>
+  )
+}
+
 export function Searching({ question }: { question: string }) {
   const [seconds, setSeconds] = useState(0)
   useEffect(() => {
@@ -78,7 +92,10 @@ export function Searching({ question }: { question: string }) {
   return (
     <article className="answer is-searching">
       <h2>{question}</h2>
-      <p role="status">Lendo o histórico e conferindo as citações.</p>
+      <p className="searching-status" role="status">
+        <Mark busy />
+        Lendo o histórico e conferindo as citações.
+      </p>
       <p className="searching-time">
         {seconds < 25
           ? `${seconds} s. Costuma levar uns 10.`

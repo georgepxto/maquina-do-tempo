@@ -1,9 +1,15 @@
-import { Link, Route, Routes } from 'react-router'
+import { useLayoutEffect } from 'react'
+import { Link, Route, Routes, useLocation } from 'react-router'
 import { Notice } from './components/Notice'
 import { Home } from './pages/Home'
 import { Repository } from './pages/Repository'
 
 export function App() {
+  const { pathname } = useLocation()
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
+
   return (
     <Routes>
       <Route path="/" element={<Home />} />

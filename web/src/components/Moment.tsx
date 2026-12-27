@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
-import { dateParts, formatNumber, formatTime } from '../lib/format'
+import { formatNumber, formatTime } from '../lib/format'
 import type { Commit } from '../types'
+import { DateReel } from './DateReel'
 
 interface Props {
   commit: Commit
@@ -12,15 +13,9 @@ interface Props {
 }
 
 export function Moment({ commit, index, total, playing, onStep, onPlay }: Props) {
-  const { day, month, year } = dateParts(commit.data)
   return (
-    <section className="moment" aria-label="Momento selecionado">
-      <time className="moment-date" dateTime={commit.data}>
-        <span>
-          {day} {month}
-        </span>
-        <span className="moment-year">{year}</span>
-      </time>
+    <section className={playing ? 'moment is-playing' : 'moment'} aria-label="Momento selecionado">
+      <DateReel iso={commit.data} />
       <div className="moment-info">
         <h1>{commit.titulo}</h1>
         <p className="moment-stats">

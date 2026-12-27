@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { Commit } from '../types'
 
 export function Skyline({ commits }: { commits: Commit[] }) {
@@ -11,7 +12,16 @@ export function Skyline({ commits }: { commits: Commit[] }) {
     >
       {commits.map((commit, i) => {
         const height = Math.max(3, (commit.total_linhas / max) * 100)
-        return <rect key={commit.hash} x={i + 0.1} y={100 - height} width={0.8} height={height} />
+        return (
+          <rect
+            key={commit.hash}
+            x={i + 0.1}
+            y={100 - height}
+            width={0.8}
+            height={height}
+            style={{ '--i': i / commits.length } as CSSProperties}
+          />
+        )
       })}
     </svg>
   )

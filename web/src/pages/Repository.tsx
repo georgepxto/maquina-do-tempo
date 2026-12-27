@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ExternalLink } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { api } from '../api'
 import { AnswerView, Searching } from '../components/AnswerView'
 import { AskPanel } from '../components/AskPanel'
@@ -63,6 +63,7 @@ export function Repository() {
 
 function TimeMachine({ repo, commits }: { repo: Repo; commits: Commit[] }) {
   const [params, setParams] = useSearchParams()
+  const [traveled] = useState(useLocation().state?.traveled === true)
   const last = commits.length - 1
   const [index, setIndex] = useState(() => {
     const found = commits.findIndex((c) => c.hash === params.get('commit'))
@@ -175,6 +176,7 @@ function TimeMachine({ repo, commits }: { repo: Repo; commits: Commit[] }) {
         cited={cited}
         touched={touched}
         scanning={ask.isPending}
+        settled={traveled}
       />
       <div className="workbench">
         <div className="conversation">
@@ -204,6 +206,7 @@ function TimeMachine({ repo, commits }: { repo: Repo; commits: Commit[] }) {
             ) : (
               answer && (
                 <AnswerView
+                  key={answer.id}
                   answer={answer}
                   selected={focus && `${focus.hash}-${focus.citacao}`}
                   onEvidence={openEvidence}

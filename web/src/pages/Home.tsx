@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RotateCw, Trash2 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api'
 import { Notice } from '../components/Notice'
+import { Replay } from '../components/Replay'
 import { Skyline } from '../components/Skyline'
 import { Wordmark } from '../components/Wordmark'
 import { formatDay, isReading, plural, readingText } from '../lib/format'
+import { useTravel } from '../lib/travel'
 import type { Repo } from '../types'
 
 const canImport = import.meta.env.DEV
@@ -20,20 +22,28 @@ export function Home() {
     refetchInterval: ({ state }) => (state.data?.some((repo) => isBusy(repo) || isReading(repo)) ? 1500 : false),
   })
 
+  const featured = repos.data
+    ?.filter((repo) => repo.status === 'pronto' && repo.total_commits > 1)
+    .reduce<Repo | null>((best, repo) => (!best || repo.ultimo_commit! > best.ultimo_commit! ? repo : best), null)
+
   return (
     <>
       <header className="topbar">
-        <Wordmark />
+        <Wordmark busy={repos.data?.some((repo) => isBusy(repo) || isReading(repo))} />
       </header>
       <main className="page home">
         <section className="intro">
           <h1>Volte ao dia em que o código mudou</h1>
-          <p>
-            Todo repositório guarda o que aconteceu, mas nem sempre o motivo. Pergunte em português: a
-            resposta traz o commit citado e avisa quando não acha o porquê.
-          </p>
-          {canImport && <ImportForm />}
+          <div className="intro-side">
+            <p>
+              Todo repositório guarda o que aconteceu, mas nem sempre o motivo. Pergunte em português: a
+              resposta traz o commit citado e avisa quando não acha o porquê.
+            </p>
+            {canImport && <ImportForm />}
+          </div>
         </section>
+
+        {featured && <Replay repo={featured} />}
 
         <section aria-labelledby="repos-title">
           <h2 id="repos-title">Repositórios</h2>
@@ -66,6 +76,9 @@ export function Home() {
 function RepoRow({ repo }: { repo: Repo }) {
   const client = useQueryClient()
   const ready = repo.status === 'pronto'
+  const row = useRef<HTMLLIElement>(null)
+  const travel = useTravel()
+  const path = `/repositorios/${repo.id}`
   const commits = useQuery({
     queryKey: ['commits', repo.id],
     queryFn: () => api.commits(repo.id),
@@ -86,11 +99,18 @@ function RepoRow({ repo }: { repo: Repo }) {
   )
 
   return (
-    <li className="repo">
+    <li className="repo" ref={row}>
       {ready && <Skyline commits={commits.data ?? []} />}
       <div className="repo-text">
         {ready ? (
-          <Link to={`/repositorios/${repo.id}`} className="repo-name">
+          <Link
+            to={path}
+            className="repo-name"
+            onClick={(event) => {
+              client.setQueryData(['repo', repo.id], repo)
+              travel(event, path, '.moment', row.current?.querySelector('.skyline'))
+            }}
+          >
             {name}
           </Link>
         ) : (
@@ -117,7 +137,14 @@ function RepoRow({ repo }: { repo: Repo }) {
           </button>
         </div>
       )}
-      {(isBusy(repo) || (isReading(repo) && !repo.erro)) && <span className="repo-progress" aria-hidden="true" />}
+      {isBusy(repo) && <span className="repo-progress" aria-hidden="true" />}
+      {isReading(repo) && (
+        <span
+          className="repo-reading"
+          style={{ transform: `scaleX(${repo.trechos_lidos / repo.trechos_total})` }}
+          aria-hidden="true"
+        />
+      )}
     </li>
   )
 }
