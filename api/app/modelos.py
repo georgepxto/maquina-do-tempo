@@ -4,7 +4,7 @@ import re
 from datetime import datetime
 from enum import Enum
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AwareDatetime, BaseModel, Field, field_validator
 
 # Só aceita https://github.com/dono/nome, com ".git" ou "/" opcionais no final.
 # No Dia 3 este endereço vai para o comando "git clone", por isso a regra é rígida.
@@ -104,3 +104,39 @@ class TrechoEncontrado(BaseModel):
     caminho: str | None
     texto: str
     semelhanca: float = Field(description="Quanto mais perto de 1, mais parecido")
+
+
+class Situacao(str, Enum):
+    registrado = "registrado"  # o motivo está escrito no histórico
+    pista = "pista"  # há mudanças relacionadas, mas ninguém escreveu o motivo
+    nao_encontrado = "nao_encontrado"
+
+
+class PerguntaEntrada(BaseModel):
+    texto: str = Field(
+        min_length=5, max_length=500, examples=["Por que o hidapi foi removido?"]
+    )
+    arquivo: str | None = Field(
+        default=None, max_length=1000, description="Só o histórico deste arquivo", examples=[None]
+    )
+    ate: AwareDatetime | None = Field(
+        default=None, description="Só o que existia até esta data", examples=[None]
+    )
+
+
+class Evidencia(BaseModel):
+    hash: str
+    data: datetime
+    titulo: str
+    origem: str
+    caminho: str | None
+    citacao: str = Field(description="Texto encontrado no commit")
+
+
+class PerguntaSaida(BaseModel):
+    id: int
+    texto: str
+    resposta: str
+    situacao: Situacao
+    evidencias: list[Evidencia]
+    criada_em: datetime

@@ -24,8 +24,8 @@ class Repo:
         self.pasta = pasta
         self.git("init", "-q", "-b", "main")
 
-    def git(self, *argumentos):
-        pessoa = {"NAME": "Ana Júlia", "EMAIL": "ana@exemplo.com", "DATE": "2026-01-02T03:04:05-03:00"}
+    def git(self, *argumentos, data="2026-01-02T03:04:05-03:00"):
+        pessoa = {"NAME": "Ana Júlia", "EMAIL": "ana@exemplo.com", "DATE": data}
         ambiente = os.environ | {
             "GIT_CONFIG_GLOBAL": "/dev/null",
             "GIT_CONFIG_NOSYSTEM": "1",
@@ -38,9 +38,9 @@ class Repo:
         arquivo.parent.mkdir(parents=True, exist_ok=True)
         arquivo.write_bytes(conteudo if isinstance(conteudo, bytes) else conteudo.encode())
 
-    def commit(self, mensagem):
+    def commit(self, mensagem, dia="2026-01-02"):
         self.git("add", "-A")
-        self.git("commit", "-q", "--allow-empty", "-m", mensagem)
+        self.git("commit", "-q", "--allow-empty", "-m", mensagem, data=f"{dia}T03:04:05-03:00")
 
 
 @pytest.fixture

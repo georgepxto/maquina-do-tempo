@@ -7,14 +7,14 @@ import pytest
 
 
 @pytest.fixture
-def ollama(monkeypatch):
-    from app.servicos import embeddings
+def servidor(monkeypatch):
+    from app.servicos import embeddings, ollama
 
     def usar(responder):
-        def cliente():
+        def abrir():
             return httpx.Client(base_url="http://ollama", transport=httpx.MockTransport(responder))
 
-        monkeypatch.setattr(embeddings, "_cliente", cliente)
+        monkeypatch.setattr(ollama, "abrir", abrir)
         return embeddings
 
     return usar
@@ -28,7 +28,7 @@ def vetor(numero):
     return [float(numero)] * 1024
 
 
-def test_divide_em_lotes_e_mantem_a_ordem(ollama):
+def test_divide_em_lotes_e_mantem_a_ordem(servidor):
     tamanhos = []
 
     def responder(pedido):
@@ -36,20 +36,20 @@ def test_divide_em_lotes_e_mantem_a_ordem(ollama):
         tamanhos.append(len(textos))
         return httpx.Response(200, json={"embeddings": [vetor(t) for t in textos]})
 
-    vetores = ollama(responder).gerar([str(i) for i in range(70)])
+    vetores = servidor(responder).gerar([str(i) for i in range(70)])
 
     assert tamanhos == [32, 32, 6]
     assert [v[0] for v in vetores] == list(range(70))
 
 
-def test_um_texto_com_problema_nao_derruba_os_outros(ollama):
+def test_um_texto_com_problema_nao_derruba_os_outros(servidor):
     def responder(pedido):
         textos = entradas(pedido)
         if "ruim" in textos:
             return httpx.Response(500, json={"error": "NaN"})
         return httpx.Response(200, json={"embeddings": [vetor(1) for _ in textos]})
 
-    embeddings = ollama(responder)
+    embeddings = servidor(responder)
 
     assert [v is None for v in embeddings.gerar(["a", "ruim", "b"])] == [False, True, False]
     with pytest.raises(embeddings.ErroIA):
@@ -69,8 +69,8 @@ def cair(_):
         (lambda _: httpx.Response(200, json={"embeddings": [[1.0] * 768]}), "1024"),
     ],
 )
-def test_falhas_viram_mensagens_claras(ollama, responder, mensagem):
-    embeddings = ollama(responder)
+def test_falhas_viram_mensagens_claras(servidor, responder, mensagem):
+    embeddings = servidor(responder)
 
     with pytest.raises(embeddings.ErroIA, match=mensagem):
         embeddings.gerar(["a"])

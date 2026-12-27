@@ -20,17 +20,17 @@ if errorlevel 1 (
     exit /b 1
 )
 
-docker compose exec -T ollama ollama show bge-m3 >nul 2>nul
-if errorlevel 1 (
-    echo Baixando o modelo de embeddings, cerca de 1,2 GB...
-    docker compose exec -T ollama ollama pull bge-m3
-)
-docker compose exec -T ollama ollama show bge-m3 >nul 2>nul
-if errorlevel 1 (
-    echo.
-    echo O modelo nao foi baixado. Confira a internet e tente de novo.
-    pause
-    exit /b 1
+for %%m in (bge-m3 qwen3:8b) do (
+    docker compose exec -T ollama ollama show %%m >nul 2>nul || (
+        echo Baixando o modelo %%m. O bge-m3 tem 1,2 GB e o qwen3:8b, 5,2 GB...
+        docker compose exec -T ollama ollama pull %%m
+    )
+    docker compose exec -T ollama ollama show %%m >nul 2>nul || (
+        echo.
+        echo O modelo %%m nao foi baixado. Confira a internet e tente de novo.
+        pause
+        exit /b 1
+    )
 )
 
 cd api

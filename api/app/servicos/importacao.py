@@ -13,8 +13,8 @@ from psycopg import Connection, OperationalError
 
 from app.banco import pool
 from app.servicos import embeddings
-from app.servicos.embeddings import ErroIA
 from app.servicos.git import Commit, ErroGit, clonar, ler_branch, ler_commits
+from app.servicos.ollama import ErroIA
 from app.servicos.trechos import Trecho, quebrar
 
 registro = logging.getLogger("uvicorn.error")

@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Path, Query, status
 from app.banco import pool
 from app.modelos import ArquivoSaida, CommitDetalhe, CommitResumo
 from app.rotas.repositorios import NAO_ENCONTRADO, IdRepositorio, obter
+from app.servicos.busca import NOMES_DO_ARQUIVO
 
 router = APIRouter(
     prefix="/repositorios/{repositorio_id}", tags=["linha do tempo"], responses=NAO_ENCONTRADO
@@ -44,18 +45,9 @@ def listar_commits(
                 [repositorio_id],
             ).fetchall()
         else:
-            # A consulta recursiva junta os nomes antigos do arquivo: começa pelo nome
-            # pedido e segue cada renomeação para trás.
             linhas = conexao.execute(
                 f"""
-                WITH RECURSIVE nomes (caminho) AS (
-                    SELECT %(arquivo)s::text
-                    UNION
-                    SELECT m.caminho_antigo
-                    FROM nomes n
-                    JOIN mudancas m ON m.caminho = n.caminho AND m.caminho_antigo IS NOT NULL
-                    JOIN commits c ON c.id = m.commit_id AND c.repositorio_id = %(id)s
-                )
+                {NOMES_DO_ARQUIVO}
                 SELECT {COLUNAS_RESUMO}
                 FROM commits c JOIN mudancas m ON m.commit_id = c.id
                 WHERE c.repositorio_id = %(id)s AND m.caminho IN (SELECT caminho FROM nomes)

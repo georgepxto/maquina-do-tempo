@@ -8,9 +8,9 @@ from fastapi.responses import JSONResponse
 from psycopg import OperationalError
 
 from app.banco import pool
-from app.rotas import busca, commits, repositorios
-from app.servicos.embeddings import ErroIA
+from app.rotas import busca, commits, perguntas, repositorios
 from app.servicos.importacao import marcar_interrompidas
+from app.servicos.ollama import ErroIA
 
 
 @asynccontextmanager
@@ -25,13 +25,14 @@ async def ciclo_de_vida(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title="Máquina do Tempo do Código",
     description="Importa o histórico de um repositório e responde por que o código mudou.",
-    version="0.4.0",
+    version="0.5.0",
     lifespan=ciclo_de_vida,
 )
 
 app.include_router(repositorios.router)
 app.include_router(commits.router)
 app.include_router(busca.router)
+app.include_router(perguntas.router)
 
 
 @app.exception_handler(OperationalError)

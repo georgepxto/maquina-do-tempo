@@ -9,15 +9,13 @@ import logging
 import httpx
 
 from app.config import config
+from app.servicos import ollama
+from app.servicos.ollama import ErroIA
 
 registro = logging.getLogger("uvicorn.error")
 
 DIMENSOES = 1024  # do bge-m3; a coluna "embedding" do banco tem o mesmo tamanho
 LOTE = 32
-
-
-class ErroIA(Exception):
-    """A IA falhou, com uma mensagem que pode ser mostrada ao usuário."""
 
 
 def gerar(textos: list[str]) -> list[list[float] | None]:
@@ -27,7 +25,7 @@ def gerar(textos: list[str]) -> list[list[float] | None]:
     embedding não justifica perder a importação inteira.
     """
     vetores: list[list[float] | None] = []
-    with _cliente() as cliente:
+    with ollama.abrir() as cliente:
         for i in range(0, len(textos), LOTE):
             lote = textos[i : i + LOTE]
             try:
@@ -50,14 +48,6 @@ class _FalhaNoTexto(Exception):
     pass
 
 
-def _cliente() -> httpx.Client:
-    # O primeiro pedido espera o modelo ser carregado na placa de vídeo.
-    # trust_env=False: um proxy do sistema não deve entrar no caminho de um serviço local.
-    return httpx.Client(
-        base_url=config.ollama_url, timeout=httpx.Timeout(180, connect=5), trust_env=False
-    )
-
-
 def _pedir_um(cliente: httpx.Client, texto: str) -> list[float] | None:
     try:
         return _pedir(cliente, [texto])[0]
@@ -66,16 +56,9 @@ def _pedir_um(cliente: httpx.Client, texto: str) -> list[float] | None:
 
 
 def _pedir(cliente: httpx.Client, textos: list[str]) -> list[list[float]]:
-    try:
-        resposta = cliente.post(
-            "/api/embed", json={"model": config.modelo_embeddings, "input": textos}
-        )
-    except httpx.TimeoutException:
-        raise ErroIA("O Ollama demorou demais para responder") from None
-    except httpx.HTTPError:
-        raise ErroIA("O Ollama está fora do ar") from None
-    if resposta.status_code == 404:
-        raise ErroIA(f"O modelo {config.modelo_embeddings} não foi baixado no Ollama")
+    resposta = ollama.enviar(
+        cliente, "/api/embed", {"model": config.modelo_embeddings, "input": textos}
+    )
     if resposta.status_code in (400, 500):
         raise _FalhaNoTexto
     if resposta.is_error:
