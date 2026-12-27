@@ -82,3 +82,10 @@ def test_ipv6_conta_pela_rede():
     assert _rede("2001:db8:1:2:aaaa::1") == _rede("2001:db8:1:2:bbbb::9")
     assert _rede("2001:db8:1:2::1") != _rede("2001:db8:1:3::1")
     assert _rede("203.0.113.7") == "203.0.113.7"
+
+
+def test_so_quem_tem_a_chave_le_as_perguntas_feitas(pronto):
+    perguntar(pronto)
+
+    assert pronto.get("/repositorios/1/perguntas", headers=SEM_CHAVE).status_code == 401
+    assert [p["texto"] for p in pronto.get("/repositorios/1/perguntas").json()] == ["por que mudou?"]

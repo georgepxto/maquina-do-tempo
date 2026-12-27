@@ -1,12 +1,14 @@
 """Perguntas sobre o histórico."""
 
-from fastapi import APIRouter, HTTPException, status
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query, status
 from psycopg.types.json import Jsonb
 
 from app.banco import pool
 from app.modelos import Evidencia, PerguntaEntrada, PerguntaSaida, Status
 from app.rotas.repositorios import NAO_ENCONTRADO, IdRepositorio, obter
-from app.seguranca import Visitante
+from app.seguranca import Protegida, Visitante
 from app.servicos.limites import contar_pergunta
 from app.servicos.perguntas import responder
 
@@ -54,3 +56,20 @@ def perguntar(
             ],
         ).fetchone()
     return PerguntaSaida.model_validate(linha)
+
+
+@router.get("", dependencies=[Protegida])
+def listar_perguntas(
+    repositorio_id: IdRepositorio, limite: Annotated[int, Query(ge=1, le=200)] = 50
+) -> list[PerguntaSaida]:
+    """As últimas perguntas feitas, para descobrir onde o sistema responde mal."""
+    with pool.connection() as conexao:
+        obter(conexao, repositorio_id)
+        linhas = conexao.execute(
+            """
+            SELECT id, texto, resposta, situacao, evidencias, criada_em FROM perguntas
+            WHERE repositorio_id = %s ORDER BY id DESC LIMIT %s
+            """,
+            [repositorio_id, limite],
+        ).fetchall()
+    return [PerguntaSaida.model_validate(linha) for linha in linhas]
