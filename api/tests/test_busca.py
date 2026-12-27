@@ -29,7 +29,7 @@ def test_nao_mistura_repositorios(api, github):
 def test_ia_fora_do_ar(api, github, monkeypatch):
     from app.servicos import embeddings
 
-    def falhar(_):
+    def falhar(*_, **__):
         raise embeddings.ErroIA("O Ollama está fora do ar")
 
     github.commit("Um")

@@ -85,7 +85,7 @@ def api(aplicacao):
     return aplicacao
 
 
-def embeddings_de_mentira(textos):
+def embeddings_de_mentira(textos, na_placa=True):
     """Conta palavras em 1024 posições: textos com palavras em comum ficam próximos."""
     vetores = []
     for texto in textos:

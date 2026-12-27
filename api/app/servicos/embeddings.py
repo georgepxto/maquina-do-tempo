@@ -18,7 +18,7 @@ DIMENSOES = 1024  # do bge-m3; a coluna "embedding" do banco tem o mesmo tamanho
 LOTE = 32
 
 
-def gerar(textos: list[str]) -> list[list[float] | None]:
+def gerar(textos: list[str], na_placa: bool = True) -> list[list[float] | None]:
     """Um vetor por texto, na mesma ordem.
 
     O vetor é None se o modelo falhar em um texto específico. Um trecho sem
@@ -29,9 +29,9 @@ def gerar(textos: list[str]) -> list[list[float] | None]:
         for i in range(0, len(textos), LOTE):
             lote = textos[i : i + LOTE]
             try:
-                vetores += _pedir(cliente, lote)
+                vetores += _pedir(cliente, lote, na_placa)
             except _FalhaNoTexto:
-                vetores += [_pedir_um(cliente, texto) for texto in lote]
+                vetores += [_pedir_um(cliente, texto, na_placa) for texto in lote]
     falhas = vetores.count(None)
     if falhas:
         registro.warning("%s de %s trechos ficaram sem embedding", falhas, len(textos))
@@ -41,24 +41,31 @@ def gerar(textos: list[str]) -> list[list[float] | None]:
 
 
 def gerar_um(texto: str) -> list[float]:
-    return gerar([texto])[0]
+    """O vetor de uma pergunta, calculado no processador.
+
+    A LLM ocupa quase toda a memória da placa de vídeo. Se este modelo também fosse
+    para ela, um tiraria o outro da memória a cada pergunta, e só recarregar a LLM leva
+    de 5 a 9 segundos. No processador, um texto curto leva menos de 0,2 segundo.
+    """
+    return gerar([texto], na_placa=False)[0]
 
 
 class _FalhaNoTexto(Exception):
     pass
 
 
-def _pedir_um(cliente: httpx.Client, texto: str) -> list[float] | None:
+def _pedir_um(cliente: httpx.Client, texto: str, na_placa: bool) -> list[float] | None:
     try:
-        return _pedir(cliente, [texto])[0]
+        return _pedir(cliente, [texto], na_placa)[0]
     except _FalhaNoTexto:
         return None
 
 
-def _pedir(cliente: httpx.Client, textos: list[str]) -> list[list[float]]:
-    resposta = ollama.enviar(
-        cliente, "/api/embed", {"model": config.modelo_embeddings, "input": textos}
-    )
+def _pedir(cliente: httpx.Client, textos: list[str], na_placa: bool) -> list[list[float]]:
+    corpo = {"model": config.modelo_embeddings, "input": textos}
+    if not na_placa:
+        corpo["options"] = {"num_gpu": 0}
+    resposta = ollama.enviar(cliente, "/api/embed", corpo)
     if resposta.status_code in (400, 500):
         raise _FalhaNoTexto
     if resposta.is_error:

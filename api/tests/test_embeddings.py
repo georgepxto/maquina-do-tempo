@@ -74,3 +74,18 @@ def test_falhas_viram_mensagens_claras(servidor, responder, mensagem):
 
     with pytest.raises(embeddings.ErroIA, match=mensagem):
         embeddings.gerar(["a"])
+
+
+def test_so_a_pergunta_usa_o_processador(servidor):
+    opcoes = []
+
+    def responder(pedido):
+        corpo = json.loads(pedido.content)
+        opcoes.append(corpo.get("options"))
+        return httpx.Response(200, json={"embeddings": [vetor(1) for _ in corpo["input"]]})
+
+    embeddings = servidor(responder)
+    embeddings.gerar(["trecho"])
+    embeddings.gerar_um("pergunta")
+
+    assert opcoes == [None, {"num_gpu": 0}]

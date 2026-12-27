@@ -12,10 +12,11 @@ class ErroIA(Exception):
 
 
 def abrir() -> httpx.Client:
-    # O primeiro pedido espera o modelo ser carregado na placa de vídeo.
+    # O primeiro pedido espera o modelo ser lido do disco. Com a LLM, isso já levou perto
+    # de 3 minutos logo depois do download.
     # trust_env=False: um proxy do sistema não deve entrar no caminho de um serviço local.
     return httpx.Client(
-        base_url=config.ollama_url, timeout=httpx.Timeout(180, connect=5), trust_env=False
+        base_url=config.ollama_url, timeout=httpx.Timeout(300, connect=5), trust_env=False
     )
 
 
