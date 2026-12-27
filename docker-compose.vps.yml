@@ -1,0 +1,31 @@
+# Ajustes para um servidor sem placa de vídeo. A LLM é externa, e só os embeddings ficam no
+# Ollama. Para usar, veja docs/publicar.md.
+
+x-servidor: &servidor
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  banco:
+    <<: *servidor
+    ports: !reset []
+
+  ollama:
+    <<: *servidor
+    ports: !reset []
+    deploy: !reset null
+    environment:
+      # Mantém o modelo de embeddings na memória. Sem isso, a primeira pergunta depois de
+      # alguns minutos parados espera ele carregar.
+      OLLAMA_KEEP_ALIVE: "-1"
+
+  modelos:
+    entrypoint: ["sh", "-c", "ollama pull ${MODELO_EMBEDDINGS:-bge-m3}"]
+
+  api:
+    <<: *servidor
+
+  web:
+    <<: *servidor

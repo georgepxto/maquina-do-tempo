@@ -1,0 +1,16 @@
+# Para quando nada mais usa as portas 80 e 443 da VPS: o Caddy recebe as visitas direto e
+# cria o certificado do domínio que estiver em SITE.
+
+services:
+  web:
+    environment:
+      SITE: ${SITE:?defina SITE com o domínio, no arquivo .env}
+    ports: !override
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - certificados:/data
+
+volumes:
+  certificados:

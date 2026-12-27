@@ -1,6 +1,6 @@
 # Planejamento: Máquina do Tempo do Código
 
-Projeto de estudo e portfólio, em 15 dias, para aprender FastAPI, RAG, Docker, AWS e n8n com um front-end em React.
+Projeto de estudo e portfólio, em 15 dias, para aprender FastAPI, RAG, Docker e n8n com um front-end em React.
 
 ## 1. O que o sistema faz
 
@@ -26,17 +26,15 @@ flowchart LR
     API --> DB[(Postgres + pgvector)]
     API --> E[Ollama: embeddings]
     API --> L[LLM: Ollama ou API externa]
-    API --> A[Importações: pasta local ou S3]
 ```
 
-| | No seu PC | Na AWS |
+| | No seu PC | Na VPS |
 |---|---|---|
-| Front-end | Vite | Arquivos prontos, servidos pelo Caddy na EC2 |
-| API e banco | Containers | Containers na EC2 |
+| Front-end | Vite | Arquivos prontos, servidos pelo Caddy |
+| API e banco | API no Windows, banco em container | Containers |
 | Embeddings | Ollama com `bge-m3` | Ollama com `bge-m3`, sem placa de vídeo |
 | LLM | Ollama com `qwen3:8b` | API externa |
-| Dados brutos da importação | Pasta `dados/` | S3 |
-| n8n | Container | Continua no PC |
+| n8n | Container | Container |
 
 O código é o mesmo nos dois ambientes. O que muda fica no `.env`.
 
@@ -49,8 +47,7 @@ flowchart TD
     A[POST /repositorios] --> B[Validar o endereço e responder 202]
     B --> C[Em segundo plano: clonar]
     C --> D[Ler commits, arquivos e diffs]
-    D --> E[Guardar os dados brutos]
-    E --> F[Quebrar em trechos e gerar embeddings]
+    D --> F[Quebrar em trechos e gerar embeddings]
     F --> G[Marcar como pronto]
     C -->|Falhou| X[Marcar como erro, com o motivo]
 ```
@@ -300,13 +297,14 @@ O dia só termina quando o critério "Pronto quando" for cumprido.
 - [ ] Chave da API e limite de perguntas
 - **Pronto quando:** `docker compose up` sobe tudo e os testes passam no GitHub.
 
-**Dia 12. AWS: preparação**
-- [ ] Alerta de gastos antes de qualquer outra coisa
-- [ ] Usuário e função no IAM, bucket privado no S3
-- **Pronto quando:** a API, no seu PC, grava e lê uma importação no S3.
+**Dia 12. Preparar a publicação**
+- [x] LLM externa, no formato da OpenAI, escolhida pelo `.env`
+- [x] Ajustes para servidor sem placa de vídeo e script de publicação
+- [ ] Chave de um serviço de LLM e avaliação repetida com ele
+- **Pronto quando:** a avaliação roda com a LLM externa e o resultado está anotado.
 
-**Dia 13. AWS: no ar**
-- [ ] EC2, containers, LLM externa e HTTPS com o Caddy
+**Dia 13. No ar**
+- [ ] VPS, domínio, HTTPS e cópia do banco, seguindo `docs/publicar.md`
 - **Pronto quando:** uma pergunta funciona pelo celular, fora da sua rede.
 
 **Dia 14. n8n**
@@ -319,7 +317,7 @@ O dia só termina quando o critério "Pronto quando" for cumprido.
 - [ ] Projeto no portfólio `/dev`
 - **Pronto quando:** outra pessoa consegue rodar o projeto seguindo o README.
 
-**Se atrasar:** os Dias 3, 7 e 13 são os que mais podem travar. O mínimo para mostrar é até o Dia 10. AWS e n8n podem vir depois sem quebrar nada.
+**Se atrasar:** os Dias 3, 7 e 13 são os que mais podem travar. O mínimo para mostrar é até o Dia 10. A publicação e o n8n podem vir depois sem quebrar nada.
 
 ## 10. Riscos
 
@@ -333,17 +331,11 @@ O dia só termina quando o critério "Pronto quando" for cumprido.
 | LLM e embeddings não cabem juntos na placa de vídeo | Conferir com `ollama ps`; reduzir o contexto ou usar um modelo menor |
 | O Ollama corta o prompt sem avisar | Definir `num_ctx` e limitar o total de texto enviado |
 | Visitantes gastando a LLM externa | Limite por visitante, teto diário geral e limite de gasto no provedor |
-| Link do portfólio cair quando a AWS for desligada | **Modo demonstração:** o front-end usa respostas gravadas, sem servidor, hospedado de graça |
+| Link do portfólio cair se a VPS sair do ar | **Modo demonstração:** o front-end usa respostas gravadas, sem servidor, hospedado de graça |
 
-### AWS
+### Por que não AWS
 
-- Contas novas recebem até US$ 200 em créditos. O plano gratuito termina em 6 meses ou quando os créditos acabam. Quem já teve conta na AWS não tem direito.
-- É preciso cadastrar um cartão ou outro meio de pagamento.
-- Máquina prevista: `m7i-flex.large` (8 GB de memória), que está entre os tipos do plano gratuito. Ela consome créditos enquanto estiver ligada.
-- A EC2 acessa o S3 por uma **função do IAM**, sem chave da AWS no `.env`.
-- Só ficam abertas as portas 80 e 443, e a 22 apenas para o seu IP. Postgres e Ollama nunca ficam expostos.
-
-Fontes: [perguntas frequentes do plano gratuito](https://aws.amazon.com/free/faqs/) e [tipos de máquina incluídos](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/usage-reports.html), consultadas em 26/12/2026. Conferir de novo no Dia 12.
+O plano original usava EC2, S3 e IAM. A VPS substitui a EC2 sem prazo de créditos, e o S3 ficaria sem função real, porque os dados brutos podem ser importados de novo a qualquer momento. O custo da troca é não praticar AWS neste projeto.
 
 ## 11. Avaliação: as primeiras perguntas
 
@@ -371,7 +363,7 @@ Repositório: `georgepxto/wireless-battery-rust`. Faltam 7 perguntas, que você 
 - [ ] Node: `node --version`
 
 **Dias 12 a 14**
-- [ ] Saber se você já teve conta na AWS
+- [ ] VPS com Docker e 4 GB de memória livre
 - [ ] Chave de uma API de LLM, com limite de gasto
 - [ ] Um domínio ou subdomínio, para o HTTPS
 - [ ] Bot criado no Telegram pelo @BotFather

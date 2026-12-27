@@ -1,4 +1,13 @@
-# No servidor, SITE recebe o domínio, e o Caddy cuida do HTTPS sozinho.
+{
+	servers {
+		# Na VPS pode haver outro servidor na frente (Nginx, por exemplo). Só dele, que vem
+		# de um endereço privado, o Caddy aceita a informação de quem é o visitante.
+		trusted_proxies static private_ranges
+		trusted_proxies_strict
+	}
+}
+
+# Com um domínio em SITE, o Caddy cuida do HTTPS sozinho.
 {$SITE::80} {
 	encode zstd gzip
 
@@ -13,7 +22,11 @@
 		request_body {
 			max_size 100KB
 		}
-		reverse_proxy api:8000
+		reverse_proxy api:8000 {
+			# Um valor só, já conferido. Com a lista completa, o visitante poderia
+			# inventar o próprio IP e escapar do limite de perguntas.
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 
 	handle {

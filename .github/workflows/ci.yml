@@ -70,12 +70,17 @@ jobs:
     name: Containers
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # Os mesmos arquivos usados na VPS.
+      COMPOSE_FILE: docker-compose.yml:docker-compose.vps.yml
     steps:
       - uses: actions/checkout@v7
       - name: Construir e subir, sem a IA
         # --no-deps deixa o Ollama de fora: são vários GB, e aqui não há placa de vídeo.
         run: |
           sed "s/^CHAVE_API=.*/CHAVE_API=chave-do-ci/" .env.example > .env
+          docker compose -f docker-compose.yml config --quiet
+          SITE=exemplo.com docker compose -f docker-compose.yml -f docker-compose.vps.yml -f docker-compose.https.yml config --quiet
           docker compose build api web
           docker compose up -d --wait --no-deps banco
           docker compose up -d --wait --no-deps api

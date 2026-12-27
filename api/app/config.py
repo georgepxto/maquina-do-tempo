@@ -24,6 +24,11 @@ class Config(BaseSettings):
     modelo_embeddings: str = "bge-m3"
     modelo_llm: str = "qwen3:8b"
 
+    # Vazio: a LLM é o modelo local do Ollama. Preenchido: um serviço no formato da OpenAI.
+    llm_url: str = ""
+    llm_chave: str = ""
+    llm_raciocinio: str = ""
+
     chave_api: str = ""
     perguntas_por_visitante: int = Field(default=15, ge=1)
     perguntas_por_dia: int = Field(default=200, ge=1)
