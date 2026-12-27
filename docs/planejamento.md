@@ -200,7 +200,7 @@ erDiagram
 - No commit aberto, as setas trocam de commit e Esc volta.
 - Estados que toda tela precisa ter: carregando, vazio, erro e IA fora do ar.
 - Precisa funcionar no celular e pelo teclado. Em tela estreita, as abas ficam embaixo, e a ordem é pergunta, tronco e resposta. Arrastar o dedo no tronco percorre os anéis.
-- O `celular.bat` abre a tela para a rede local. A chave da API só acompanha os pedidos deste computador, então o celular consulta e pergunta, mas não importa nem apaga.
+- O `iniciar.bat` também abre a tela para a rede local. A chave da API só acompanha os pedidos deste computador, então o celular consulta e pergunta, mas não importa nem apaga.
 - Quem pede menos movimento no sistema vê tudo já no lugar, sem animação.
 
 ## 7. Pastas

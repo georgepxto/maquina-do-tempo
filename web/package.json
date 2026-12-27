@@ -6,8 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "app": "vite build --mode pc --outDir dist-pc --logLevel warn && vite preview --outDir dist-pc --open",
-    "app:celular": "npm run app -- --host 0.0.0.0",
+    "app": "vite build --mode pc --outDir dist-pc --logLevel warn && vite preview --outDir dist-pc --open http://127.0.0.1:5173",
     "preview": "vite preview",
     "test": "vitest run"
   },
