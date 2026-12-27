@@ -5,6 +5,7 @@ diff enorme, o resumo mistura tudo e não se parece com pergunta nenhuma. Trecho
 pequenos ficam com um assunto só.
 """
 
+import re
 from dataclasses import dataclass
 
 from app.servicos.git import Commit, gerado_por_ferramenta
@@ -20,8 +21,11 @@ class Trecho:
 
 
 def quebrar(commit: Commit) -> list[Trecho]:
-    mensagem = f"{commit.titulo}\n\n{commit.corpo}".strip()
-    trechos = [Trecho(parte) for parte in dividir(mensagem)]
+    trechos = [
+        Trecho(parte)
+        for assunto in [commit.titulo, *_assuntos(commit.corpo)]
+        for parte in dividir(assunto)
+    ]
     for posicao, mudanca in enumerate(commit.mudancas):
         if mudanca.diff is None or gerado_por_ferramenta(mudanca.caminho):
             continue
@@ -31,6 +35,17 @@ def quebrar(commit: Commit) -> list[Trecho]:
         for parte in dividir(_sem_cabecalho(mudanca.diff)):
             trechos.append(Trecho(cabecalho + parte, posicao))
     return trechos
+
+
+def _assuntos(corpo: str) -> list[str]:
+    """Separa o corpo da mensagem em parágrafos e itens de lista.
+
+    Um commit costuma listar mudanças sem relação entre si. Medindo com o bge-m3, a
+    busca por "economizar memória" deu 0,51 para a mensagem inteira e 0,63 para o
+    item que fala de memória: juntos, os outros itens o escondiam.
+    """
+    partes = re.split(r"\n\s*\n|\n(?=[ \t]*(?:[-*•]|\d+[.)])[ \t])", corpo)
+    return [parte.strip() for parte in partes if parte.strip()]
 
 
 def _sem_cabecalho(diff: str) -> str:

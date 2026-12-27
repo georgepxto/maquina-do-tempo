@@ -37,8 +37,23 @@ def test_mensagem_e_diffs_viram_trechos_separados():
     trechos = quebrar(commit(Mudanca("img.png", "adicionado", 0, 0), Mudanca("m.py", "modificado", 1, 1, diff=diff), corpo="Motivo."))
 
     assert [(t.texto, t.mudanca) for t in trechos] == [
-        ("Título\n\nMotivo.", None),
+        ("Título", None),
+        ("Motivo.", None),
         ("Arquivo: m.py\n@@ -1 +1 @@\n-a\n+b\n", 1),
+    ]
+
+
+def test_cada_item_da_mensagem_vira_um_trecho():
+    corpo = "Resumo em\nduas linhas.\n\n- Um item que\n  continua aqui.\n- Outro - com traço.\n* Terceiro\n1. Quarto\n\nFim em 2026."
+
+    assert [t.texto for t in quebrar(commit(corpo=corpo))] == [
+        "Título",
+        "Resumo em\nduas linhas.",
+        "- Um item que\n  continua aqui.",
+        "- Outro - com traço.",
+        "* Terceiro",
+        "1. Quarto",
+        "Fim em 2026.",
     ]
 
 
