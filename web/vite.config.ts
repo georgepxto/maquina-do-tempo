@@ -3,6 +3,8 @@ import { defineConfig, loadEnv } from 'vite'
 
 export default defineConfig(({ mode }) => ({
   plugins: [react()],
+  // Usa o mesmo repasse para a API que está em `server`.
+  preview: { host: '127.0.0.1', port: 5173, strictPort: true },
   server: {
     host: '127.0.0.1',
     port: 5173,

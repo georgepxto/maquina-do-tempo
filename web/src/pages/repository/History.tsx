@@ -1,8 +1,9 @@
 import { ChevronRight, Search } from 'lucide-react'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { TrunkPicker } from '../../components/TrunkPicker'
 import { formatDay, formatNumber, formatTime, plural, readingShare } from '../../lib/format'
+import type { Commit } from '../../types'
 import { useRepository } from './Repository'
 
 const simple = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
@@ -39,10 +40,10 @@ export function History() {
   }, [rings, commits])
 
   const path = (ring: number) => `/repositorios/${repo.id}/commits/${commits[ring]!.hash}`
-  const reveal = (ring: number) => {
+  const reveal = useCallback((ring: number) => {
     setFocus(ring)
     document.getElementById(`commit-${ring}`)?.scrollIntoView({ block: 'center' })
-  }
+  }, [])
 
   return (
     <main className="history">
@@ -70,28 +71,17 @@ export function History() {
             <section key={day}>
               <h2>{day}</h2>
               <ul>
-                {group.map((ring) => {
-                  const commit = commits[ring]!
-                  return (
-                    <li key={commit.hash}>
-                      <Link
-                        id={`commit-${ring}`}
-                        to={path(ring)}
-                        state={{ from: pathname }}
-                        className={focus === ring ? 'row is-focus' : 'row'}
-                        onMouseEnter={() => setFocus(ring)}
-                        onFocus={() => setFocus(ring)}
-                      >
-                        <span className="muted">{formatTime(commit.data)}</span>
-                        <span className="row-title">{commit.titulo}</span>
-                        <span className="muted row-count">
-                          +{formatNumber(commit.adicionadas)} −{formatNumber(commit.removidas)}
-                        </span>
-                        <ChevronRight aria-hidden="true" />
-                      </Link>
-                    </li>
-                  )
-                })}
+                {group.map((ring) => (
+                  <Row
+                    key={ring}
+                    ring={ring}
+                    commit={commits[ring]!}
+                    path={path(ring)}
+                    from={pathname}
+                    focused={focus === ring}
+                    onFocus={setFocus}
+                  />
+                ))}
               </ul>
             </section>
           ))}
@@ -111,3 +101,35 @@ export function History() {
     </main>
   )
 }
+
+interface RowProps {
+  ring: number
+  commit: Commit
+  path: string
+  from: string
+  focused: boolean
+  onFocus: (ring: number) => void
+}
+
+/** Com `memo`, passar o mouse redesenha duas linhas, e não as centenas da lista. */
+const Row = memo(function Row({ ring, commit, path, from, focused, onFocus }: RowProps) {
+  return (
+    <li>
+      <Link
+        id={`commit-${ring}`}
+        to={path}
+        state={{ from }}
+        className={focused ? 'row is-focus' : 'row'}
+        onMouseEnter={() => onFocus(ring)}
+        onFocus={() => onFocus(ring)}
+      >
+        <span className="muted">{formatTime(commit.data)}</span>
+        <span className="row-title">{commit.titulo}</span>
+        <span className="muted row-count">
+          +{formatNumber(commit.adicionadas)} −{formatNumber(commit.removidas)}
+        </span>
+        <ChevronRight aria-hidden="true" />
+      </Link>
+    </li>
+  )
+})

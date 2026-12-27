@@ -10,7 +10,8 @@ import { formatDay, isBusy, isReading, plural, readingText } from '../lib/format
 import { trunkOf } from '../lib/trunk'
 import type { Commit, Repo } from '../types'
 
-const canImport = import.meta.env.DEV
+// Só no seu computador: em desenvolvimento ou na versão que o iniciar.bat abre.
+const canImport = import.meta.env.DEV || import.meta.env.MODE === 'pc'
 
 export function Home() {
   const repos = useQuery({

@@ -191,7 +191,8 @@ erDiagram
 
 - Cada repositório é um tronco. Anel grosso é commit grande, e faixa escura é tempo parado.
 - Um canvas só, atrás de todas as páginas, desenha o tronco (`web/src/lib/stage.ts`). Cada página reserva um espaço, e a câmera voa de um para o outro.
-- A madeira é desenhada uma vez e guardada como imagem. As animações movem essa imagem e pintam por cima só os anéis acesos; os anéis só voltam a ser desenhados um por um com o anel aberto, quando poucos cabem na tela.
+- Nas animações, nenhum anel é desenhado: a madeira e o anel de perto viram imagens prontas, e cada quadro só move e mistura as duas. O conteúdo da página entra depois que a câmera para.
+- O `iniciar.bat` abre a versão otimizada (`npm run app`). Para mexer na tela com atualização automática, use `npm run dev`.
 - Laranja marca só o que está em foco: a prova de uma resposta, o anel aberto ou o arquivo escolhido.
 - No tronco, passar o mouse mostra o commit, clicar escolhe e só então dá para abrir: os anéis são finos, e um clique errado não pode trocar a tela.
 - Os nomes na tela são os do Git (commit, arquivo). O tronco é o desenho, não o vocabulário.

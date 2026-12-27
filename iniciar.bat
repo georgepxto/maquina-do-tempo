@@ -81,5 +81,5 @@ echo.
 echo Tela: http://127.0.0.1:5173    API: http://127.0.0.1:8000/docs
 echo Para parar, feche esta janela e a da API.
 echo O banco e o Ollama continuam rodando. Para desligar: docker compose stop
-call npm run dev -- --open
+call npm run app
 pause

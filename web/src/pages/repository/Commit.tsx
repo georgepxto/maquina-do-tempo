@@ -9,6 +9,7 @@ import { TrunkSlot } from '../../components/Stage'
 import { isQuoted } from '../../lib/diff'
 import { formatDay, formatNumber, formatTime, plural, shortHash } from '../../lib/format'
 import { prefersStillness } from '../../lib/motion'
+import { DIVE_TIME } from '../../lib/stage'
 import type { Change, CommitDetail, Evidence } from '../../types'
 import { useRepository } from './Repository'
 
@@ -25,7 +26,8 @@ const ORIGINS: Record<string, string> = {
   comparar: 'Voltar à comparação',
 }
 const FIRST_FILES = 8
-const LANDING = 620
+/** Um respiro depois do voo da câmera. */
+const LANDING = DIVE_TIME + 60
 
 interface Origin {
   from?: string
@@ -46,7 +48,7 @@ export function Commit() {
     return [...hashes].map((value) => commits.findIndex((commit) => commit.hash === value)).filter((k) => k >= 0)
   }, [answer, commits])
 
-  // O código entra quando a câmera já está chegando: montar tudo no meio do voo o faria engasgar.
+  // O conteúdo entra quando a câmera para: montar tudo no meio do voo o faria engasgar.
   const [landed, setLanded] = useState(prefersStillness)
   useEffect(() => {
     const timer = setTimeout(() => setLanded(true), LANDING)

@@ -50,19 +50,33 @@ interface Actor {
   drill: number
   arc: number
   camera: Camera | null
-  flight: { from: Camera; to: Camera; start: number; time: number } | null
-  birth: { start: number; time: number } | null
+  /** `spent` soma os quadros mostrados, e não o relógio: se a página pesar, o voo espera em vez de pular. */
+  flight: { from: Camera; to: Camera; spent: number; time: number; progress: number } | null
+  birth: { spent: number; time: number } | null
+  shot: Shot | null
+  previousShot: Shot | null
   sweep: number | null
 }
 
 const ORANGE = [255, 138, 60] as const
 const SWEEP_TIME = 1900
 const OVERSCAN = 0.4
-/** Até aqui a imagem pronta pode esticar durante um voo. Depois, sobram poucos anéis na tela. */
-const STRETCH = 4
+/** Do tronco inteiro até um anel, e de volta. */
+export const DIVE_TIME = 640
+const LEAVE_TIME = 460
+const STEP_TIME = 420
+const MOVE_TIME = 760
+/** Acima deste raio a câmera está perto de um anel, e não vendo o tronco. */
+const CLOSE = 1200
+/** Sobra em volta da imagem do anel de perto, em pixels. */
+const SPARE = 120
+/** Um quadro nunca anda mais do que isto, em milissegundos. */
+const LONGEST_FRAME = 34
 /** Com poucos anéis, desenhar um por um é barato e fica nítido. */
 const FEW_RINGS = 24
 
+const between01 = (value: number, from: number, to: number) => Math.min(1, Math.max(0, (value - from) / (to - from)))
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
 const smooth = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 
 /** Curva fechada, ou só o trecho entre os lados `from` e `to` quando o resto está fora da tela. */
@@ -80,6 +94,18 @@ interface Sprite {
   canvas: HTMLCanvasElement
   /** Raio do tronco na imagem, em pixels da tela. */
   radius: number
+}
+
+/** Um anel de perto, desenhado uma vez para a posição em que a câmera vai parar. */
+interface Shot {
+  canvas: HTMLCanvasElement
+  camera: Camera
+  ring: number
+  scale: number
+  left: number
+  top: number
+  width: number
+  height: number
 }
 
 interface View {
@@ -189,6 +215,20 @@ interface Window {
   /** Lados do contorno que aparecem na tela. */
   from: number
   to: number
+}
+
+/** O pedaço do tronco que aparece em um retângulo, para não desenhar o resto. */
+function seenFrom({ x, y, radius }: View, boxLeft: number, boxTop: number, width: number, height: number): Window {
+  const left = boxLeft - x
+  const right = left + width
+  const above = boxTop - y
+  const below = above + height
+  const near = Math.hypot(Math.max(0, left, -right), Math.max(0, above, -below)) / radius
+  const far = Math.hypot(Math.max(-left, right), Math.max(-above, below)) / radius
+  if (left <= 0) return { near, far, from: 0, to: SIDES }
+  // Centro à esquerda: só os lados virados para o retângulo aparecem.
+  const side = (dy: number) => (Math.atan2(dy, left) / TURN) * SIDES
+  return { near, far, from: Math.floor(side(above)) - 2, to: Math.ceil(side(below)) + 2 }
 }
 
 const WHOLE: Window = { near: 0, far: Infinity, from: 0, to: SIDES }
@@ -330,10 +370,12 @@ export class Stage {
         camera: previous?.camera ?? null,
         flight: null,
         birth: null,
+        shot: null,
+        previousShot: null,
         sweep: null,
       }
       if (!previous && !still && !scene.growing && (scene.view === 'mini' || scene.view === 'whole')) {
-        actor.birth = { start: performance.now(), time: 1500 + Math.min(4, this.actors.size) * 220 }
+        actor.birth = { spent: 0, time: 1500 + Math.min(4, this.actors.size) * 220 }
         actor.shown = 0.6
         actor.zoom = 1
       }
@@ -351,7 +393,7 @@ export class Stage {
     }
     actor.el = el
     actor.scene = scene
-    if (moved) this.aim(actor, still || !actor.camera ? 0 : before.view === 'ring' && scene.view === 'ring' ? 520 : 950)
+    if (moved) this.aim(actor, still || !actor.camera ? 0 : this.timeFor(before.view === 'ring', scene.view === 'ring'))
     this.wake()
   }
 
@@ -384,6 +426,11 @@ export class Stage {
     const box = this.root.getBoundingClientRect()
     const { x, y, radius, focal } = actor.camera
     return { x: (clientX - box.left - x) / radius + focal, y: (clientY - box.top - y) / radius }
+  }
+
+  private timeFor(wasClose: boolean, close: boolean) {
+    if (wasClose) return close ? STEP_TIME : LEAVE_TIME
+    return close ? DIVE_TIME : MOVE_TIME
   }
 
   private readonly resize = () => {
@@ -421,8 +468,12 @@ export class Stage {
   private settle() {
     for (const actor of this.actors.values()) {
       if (!actor.el) continue
-      if (actor.flight) actor.flight.to = this.cameraFor(actor) ?? actor.flight.to
-      else this.aim(actor, 0)
+      if (!actor.flight) {
+        this.aim(actor, 0)
+        continue
+      }
+      actor.flight.to = this.cameraFor(actor) ?? actor.flight.to
+      if (actor.scene.view === 'ring') this.shoot(actor, actor.flight.to)
     }
     this.draw()
     this.wake()
@@ -455,8 +506,9 @@ export class Stage {
   private aim(actor: Actor, time: number) {
     const to = this.cameraFor(actor)
     if (!to) return
+    if (actor.scene.view === 'ring') this.shoot(actor, to)
     if (time && actor.camera) {
-      actor.flight = { from: { ...actor.camera }, to, start: performance.now(), time }
+      actor.flight = { from: { ...actor.camera }, to, spent: 0, time, progress: 0 }
     } else {
       actor.camera = to
       actor.flight = null
@@ -480,7 +532,8 @@ export class Stage {
   private readonly tick = (now: number) => {
     this.frame = 0
     // Mesma velocidade em um monitor de 60 ou de 144 Hz.
-    const frames = Math.min(3, (now - this.last) / 16.7)
+    const passed = Math.min(LONGEST_FRAME, Math.max(0, now - this.last))
+    const frames = passed / 16.7
     this.last = now
     const still = prefersStillness()
     let alive = false
@@ -504,17 +557,26 @@ export class Stage {
       if (flight) {
         alive = true
         const { from, to } = flight
-        const t = Math.min(1, Math.max(0, (now - flight.start) / flight.time))
+        flight.spent += passed
+        const t = Math.min(1, flight.spent / flight.time)
         const eased = smooth(t)
+        flight.progress = eased
         const radius = from.radius * (to.radius / from.radius) ** eased
-        // Aproximar e andar no mesmo ritmo: o anel escolhido cresce sem sair da vista.
+        // Aproximar e andar no mesmo ritmo.
         const span = 1 / from.radius - 1 / to.radius
         const walked = Math.abs(span) < 1e-6 ? eased : (1 / from.radius - 1 / radius) / span
-        actor.camera = {
-          radius,
-          focal: from.focal + (to.focal - from.focal) * walked,
-          x: from.x + (to.x - from.x) * eased,
-          y: from.y + (to.y - from.y) * eased,
+        if (from.radius <= CLOSE && to.radius > CLOSE) {
+          // Quem mostra o mergulho é `dive`; a câmera só muda de lado na metade.
+          actor.camera = eased < 0.5 ? from : to
+        } else if (from.radius > CLOSE && to.radius <= CLOSE) {
+          actor.camera = { ...to, radius: to.radius * mix(1.3, 1, eased) }
+        } else {
+          actor.camera = {
+            radius,
+            focal: mix(from.focal, to.focal, walked),
+            x: mix(from.x, to.x, eased),
+            y: mix(from.y, to.y, eased),
+          }
         }
         if (t === 1) {
           actor.camera = to
@@ -524,7 +586,8 @@ export class Stage {
 
       if (birth) {
         alive = true
-        const t = Math.min(1, Math.max(0, (now - birth.start) / birth.time))
+        birth.spent += passed
+        const t = Math.min(1, birth.spent / birth.time)
         actor.shown = Math.max(0.6, (1 - (1 - t) ** 2.4) * size)
         if (t === 1) actor.birth = null
       } else {
@@ -554,19 +617,33 @@ export class Stage {
     ctx.clearRect(0, this.top, this.width, this.height)
     for (const actor of this.actors.values()) {
       if (!actor.camera || actor.alpha < 0.01) continue
-      const { camera, scene } = actor
-      const x = camera.x - camera.radius * camera.focal
-      const bottom = this.top + this.height
-      if (camera.y + camera.radius * 1.3 < this.top || camera.y - camera.radius * 1.3 > bottom) continue
-
-      if (scene.view === 'compare') this.halves(ctx, actor, x)
-      else this.wood(ctx, actor, now)
-      this.flat(ctx)
-
-      if (scene.view === 'whole') this.marks(ctx, actor, x)
-      if (scene.view === 'core') this.drill(ctx, actor, x)
+      const { flight } = actor
+      if (actor.scene.view === 'ring') {
+        this.dive(ctx, actor)
+        continue
+      }
+      const leaving = flight !== null && flight.from.radius > CLOSE
+      const { alpha } = actor
+      if (leaving) actor.alpha *= between01(flight.progress, 0.1, 0.7)
+      this.trunk(ctx, actor, now)
+      actor.alpha = alpha
+      if (leaving && actor.shot) {
+        const { camera } = actor.shot
+        this.show(ctx, actor.shot, camera.x, camera.y, mix(1, 0.8, flight.progress), alpha * (1 - between01(flight.progress, 0, 0.14)))
+      }
     }
     this.cover(ctx)
+  }
+
+  private trunk(ctx: CanvasRenderingContext2D, actor: Actor, now: number) {
+    const { radius, focal, x: at, y } = actor.camera!
+    const x = at - radius * focal
+    if (y + radius * 1.3 < this.top || y - radius * 1.3 > this.top + this.height) return
+    if (actor.scene.view === 'compare') this.halves(ctx, actor, x)
+    else this.wood(ctx, actor, now)
+    this.flat(ctx)
+    if (actor.scene.view === 'whole') this.marks(ctx, actor, x)
+    if (actor.scene.view === 'core') this.drill(ctx, actor, x)
   }
 
   /** Volta o desenho para pixels da página. */
@@ -582,10 +659,99 @@ export class Stage {
   }
 
   /** Tamanho da imagem pronta: o de um lugar onde o tronco para, nunca o do meio do voo. */
-  private spriteRadius({ camera, flight, scene }: Actor) {
+  private spriteRadius({ camera, flight }: Actor) {
     const stops = flight ? [flight.from.radius, flight.to.radius] : [camera!.radius]
-    const resting = stops.filter((radius) => radius < 1200)
-    return resting.length ? Math.max(1, Math.round(Math.max(...resting) * this.scale)) : scene.view === 'ring' ? null : 1200
+    const resting = stops.filter((radius) => radius <= CLOSE)
+    return Math.round((resting.length ? Math.max(...resting) : 320) * this.scale)
+  }
+
+  private shoot(actor: Actor, camera: Camera) {
+    const ring = actor.scene.ring ?? 0
+    const box = this.veilBox!
+    const { shot } = actor
+    const same =
+      shot?.ring === ring && shot.scale === this.scale && shot.camera.radius === camera.radius && shot.camera.x === camera.x && shot.camera.y === camera.y
+    if (same) return
+    actor.previousShot = shot
+
+    // Uma sobra em volta, que some aos poucos, esconde a emenda com a imagem do tronco.
+    const left = Math.floor(box.x - SPARE)
+    const top = Math.floor(box.y - SPARE)
+    const width = Math.ceil(box.w + SPARE * 2)
+    const height = Math.ceil(box.h + 110 + SPARE * 2)
+    const canvas = document.createElement('canvas')
+    canvas.width = width * this.scale
+    canvas.height = height * this.scale
+    const ctx = canvas.getContext('2d')!
+    const view = { x: camera.x - camera.radius * camera.focal, y: camera.y, radius: camera.radius }
+    const s = this.scale
+    ctx.setTransform(s * view.radius, 0, 0, s * view.radius, s * (view.x - left), s * (view.y - top))
+    const lit = new Float32Array(actor.scene.trunk.size)
+    lit[ring] = 1
+    drawWood(ctx, actor.shapes, view.radius, { lit, dim: 1, seen: seenFrom(view, left, top, width, height) })
+
+    ctx.setTransform(s, 0, 0, s, 0, 0)
+    ctx.globalCompositeOperation = 'destination-in'
+    for (const [x, y] of [[width, 0], [0, height]] as const) {
+      const fade = ctx.createLinearGradient(0, 0, x, y)
+      const part = (SPARE - 10) / Math.max(x, y)
+      fade.addColorStop(0, 'rgba(0,0,0,0)')
+      fade.addColorStop(part, '#000')
+      fade.addColorStop(1 - part, '#000')
+      fade.addColorStop(1, 'rgba(0,0,0,0)')
+      ctx.fillStyle = fade
+      ctx.fillRect(0, 0, width, height)
+    }
+    actor.shot = { canvas, camera, ring, scale: s, left, top, width, height }
+  }
+
+  /**
+   * Chegar a um anel. Nenhum anel é desenhado aqui: a imagem do tronco cresce só até onde
+   * continua nítida e se funde com a imagem do anel de perto.
+   */
+  private dive(ctx: CanvasRenderingContext2D, actor: Actor) {
+    const { camera, shapes, flight, alpha, shot, previousShot } = actor
+    if (!shot) return
+    if (!flight) return this.show(ctx, shot, shot.camera.x, shot.camera.y, 1, alpha)
+
+    const { from, to, progress } = flight
+    if (from.radius > CLOSE) {
+      // De um anel para o vizinho: as duas imagens deslizam juntas enquanto trocam.
+      const way = Math.max(-160, Math.min(160, (to.focal - from.focal) * to.radius))
+      if (previousShot) this.show(ctx, previousShot, to.x - way * progress, camera!.y, 1, alpha)
+      this.show(ctx, shot, to.x + way * (1 - progress), camera!.y, 1, alpha * progress)
+      return
+    }
+
+    const x = mix(from.x + (to.focal - from.focal) * from.radius, to.x, progress)
+    const y = mix(from.y, to.y, progress)
+    const trunk = alpha * (1 - between01(progress, 0.3, 0.65))
+    if (trunk > 0) {
+      const radius = from.radius * mix(1, 2.6, progress)
+      const view = { x: x - to.focal * radius, y, radius }
+      ctx.globalAlpha = trunk
+      this.stamp(ctx, actor, view, this.spriteRadius(actor))
+      this.zoom(ctx, view)
+      ctx.fillStyle = '#ff8a3c'
+      ctx.globalAlpha = trunk * between01(progress, 0, 0.2)
+      ctx.fill(shapes.band(shot.ring, shot.ring), 'evenodd')
+      this.flat(ctx)
+    }
+    this.show(ctx, shot, x, y, mix(0.5, 1, progress), alpha * between01(progress, 0.2, 0.55))
+  }
+
+  /** Mostra a imagem de um anel de perto, com o anel em `x`, `y`. */
+  private show(ctx: CanvasRenderingContext2D, shot: Shot, x: number, y: number, zoom: number, alpha: number) {
+    if (alpha <= 0) return
+    ctx.globalAlpha = alpha
+    ctx.drawImage(
+      shot.canvas,
+      x + (shot.left - shot.camera.x) * zoom,
+      y + (shot.top - shot.camera.y) * zoom,
+      shot.width * zoom,
+      shot.height * zoom,
+    )
+    ctx.globalAlpha = 1
   }
 
   /** Cola a imagem da madeira, cortada no raio `edge` quando o tronco ainda não está inteiro. */
@@ -620,7 +786,7 @@ export class Stage {
     const since = scene.since ?? 0
     const until = scene.until ?? size - 1
     const edge = (ring: number) => (ring === size - 1 ? Infinity : rings[ring]![1])
-    const sprite = this.spriteRadius(actor)!
+    const sprite = this.spriteRadius(actor)
     const half = (left: boolean) => {
       ctx.save()
       ctx.beginPath()
@@ -664,10 +830,9 @@ export class Stage {
     ctx.save()
     ctx.globalAlpha = alpha
     const sprite = this.spriteRadius(actor)
-    const stretched = sprite === null || radius * this.scale > sprite * STRETCH
-    if (stretched || (!whole && count <= FEW_RINGS && actor.zoom > 0.5)) {
+    if (!whole && count <= FEW_RINGS && actor.zoom > 0.5) {
       this.zoom(ctx, view)
-      drawWood(ctx, shapes, radius, { count, partial, lit: actor.lit, dim: actor.dim, seen: this.seen(view) })
+      drawWood(ctx, shapes, radius, { count, partial, lit: actor.lit, dim: actor.dim })
     } else {
       // Anéis mais novos que a data escolhida viram um rastro.
       const ghost = scene.view === 'whole' && !whole && !actor.birth ? 0.16 * (1 - actor.zoom) : 0
@@ -707,20 +872,6 @@ export class Stage {
       ctx.lineWidth = width
       ctx.stroke(path)
     }
-  }
-
-  /** O pedaço do tronco que cabe na tela, para não desenhar o resto. */
-  private seen({ x, y, radius }: View): Window {
-    const left = -x
-    const right = this.width - x
-    const above = this.top - y
-    const below = this.top + this.height - y
-    const near = Math.hypot(Math.max(0, left, -right), Math.max(0, above, -below)) / radius
-    const far = Math.hypot(Math.max(-left, right), Math.max(-above, below)) / radius
-    if (left <= 0) return { near, far, from: 0, to: SIDES }
-    // Centro à esquerda da tela: só os lados virados para ela aparecem.
-    const side = (dy: number) => (Math.atan2(dy, left) / TURN) * SIDES
-    return { near, far, from: Math.floor(side(above)) - 2, to: Math.ceil(side(below)) + 2 }
   }
 
   private marks(ctx: CanvasRenderingContext2D, actor: Actor, x: number) {
