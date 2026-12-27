@@ -16,6 +16,7 @@ registro = logging.getLogger("uvicorn.error")
 
 DIMENSOES = 1024  # do bge-m3; a coluna "embedding" do banco tem o mesmo tamanho
 LOTE = 32
+TODAS_AS_CAMADAS = 99
 
 
 def gerar(textos: list[str], na_placa: bool = True) -> list[list[float] | None]:
@@ -62,9 +63,14 @@ def _pedir_um(cliente: httpx.Client, texto: str, na_placa: bool) -> list[float] 
 
 
 def _pedir(cliente: httpx.Client, textos: list[str], na_placa: bool) -> list[list[float]]:
-    corpo = {"model": config.modelo_embeddings, "input": textos}
-    if not na_placa:
-        corpo["options"] = {"num_gpu": 0}
+    corpo = {
+        "model": config.modelo_embeddings,
+        "input": textos,
+        # Quantas camadas do modelo vão para a placa. É preciso dizer nos dois casos: sem
+        # isso, o Ollama reaproveita o modelo onde ele já estiver, e a importação ficava
+        # no processador se alguém tivesse feito uma pergunta antes.
+        "options": {"num_gpu": TODAS_AS_CAMADAS if na_placa else 0},
+    }
     resposta = ollama.enviar(cliente, "/api/embed", corpo)
     if resposta.status_code in (400, 500):
         raise _FalhaNoTexto

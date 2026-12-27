@@ -88,4 +88,4 @@ def test_so_a_pergunta_usa_o_processador(servidor):
     embeddings.gerar(["trecho"])
     embeddings.gerar_um("pergunta")
 
-    assert opcoes == [None, {"num_gpu": 0}]
+    assert opcoes == [{"num_gpu": 99}, {"num_gpu": 0}]
