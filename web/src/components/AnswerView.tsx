@@ -1,0 +1,81 @@
+import { CircleCheck, CircleHelp, CircleSlash, type LucideIcon } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { formatDay, shortHash } from '../lib/format'
+import type { Answer, Evidence, Verdict } from '../types'
+
+const verdicts: Record<Verdict, { icon: LucideIcon; title: string; detail: string }> = {
+  registrado: {
+    icon: CircleCheck,
+    title: 'Motivo registrado',
+    detail: 'Alguém escreveu o porquê no histórico.',
+  },
+  pista: {
+    icon: CircleHelp,
+    title: 'Só uma pista',
+    detail: 'O histórico mostra a mudança, mas ninguém escreveu o motivo.',
+  },
+  nao_encontrado: {
+    icon: CircleSlash,
+    title: 'Nada no histórico',
+    detail: 'Tente citar o nome de um arquivo, função ou biblioteca.',
+  },
+}
+
+interface Props {
+  answer: Answer
+  selected: string | null
+  onEvidence: (evidence: Evidence) => void
+}
+
+export function AnswerView({ answer, selected, onEvidence }: Props) {
+  const { icon: Icon, title, detail } = verdicts[answer.situacao]
+  return (
+    <article className={`answer is-${answer.situacao}`}>
+      <h2>{answer.texto}</h2>
+      <p className="verdict">
+        <Icon aria-hidden="true" />
+        <span>
+          <strong>{title}.</strong> {detail}
+        </span>
+      </p>
+      {answer.situacao !== 'nao_encontrado' && <p className="answer-text">{answer.resposta}</p>}
+      {answer.evidencias.length > 0 && (
+        <ol className="evidence">
+          {answer.evidencias.map((evidence) => {
+            const key = `${evidence.hash}-${evidence.citacao}`
+            return (
+              <li key={key}>
+                <button type="button" aria-pressed={selected === key} onClick={() => onEvidence(evidence)}>
+                  <q className={evidence.origem === 'diff' ? 'mono' : undefined}>{evidence.citacao.replace(/^[-+*•]\s+/, '')}</q>
+                  <span className="evidence-source">
+                    <span className="mono">{shortHash(evidence.hash)}</span> de {formatDay(evidence.data)},{' '}
+                    {evidence.caminho ? <span className="mono">{evidence.caminho}</span> : 'na mensagem do commit'}
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </article>
+  )
+}
+
+export function Searching({ question }: { question: string }) {
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    const timer = setInterval(() => setSeconds((value) => value + 1), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  return (
+    <article className="answer is-searching">
+      <h2>{question}</h2>
+      <p role="status">Lendo o histórico e conferindo as citações.</p>
+      <p className="searching-time">
+        {seconds < 25
+          ? `${seconds} s. Costuma levar uns 15.`
+          : `${seconds} s. A primeira pergunta demora mais, porque o modelo ainda está sendo carregado.`}
+      </p>
+    </article>
+  )
+}

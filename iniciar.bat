@@ -1,8 +1,15 @@
 @echo off
-rem Prepara o ambiente, sobe o banco no Docker e inicia a API.
+rem Prepara o ambiente, sobe o banco e a IA no Docker e inicia a API e a tela.
 cd /d "%~dp0"
 
 if not exist ".env" copy ".env.example" ".env" >nul
+
+where npm >nul 2>nul
+if errorlevel 1 (
+    echo O Node.js nao foi encontrado. Instale em https://nodejs.org e tente de novo.
+    pause
+    exit /b 1
+)
 
 docker info >nul 2>nul
 if errorlevel 1 (
@@ -54,12 +61,22 @@ if errorlevel 1 (
     exit /b 1
 )
 
-rem Abre a documentacao no navegador depois de alguns segundos.
-start "" /min cmd /c "timeout /t 5 /nobreak >nul & start http://127.0.0.1:8000/docs"
+set PYTHONUTF8=1
+start "Maquina do Tempo - API" cmd /k ".venv\Scripts\python.exe -m fastapi dev app/main.py"
+
+cd ..\web
+echo Conferindo as dependencias da tela...
+call npm install --no-audit --no-fund --loglevel=error
+if errorlevel 1 (
+    echo.
+    echo A instalacao da tela falhou. Veja o erro acima.
+    pause
+    exit /b 1
+)
 
 echo.
-echo API em http://127.0.0.1:8000/docs  -  para parar: Ctrl+C
+echo Tela: http://127.0.0.1:5173    API: http://127.0.0.1:8000/docs
+echo Para parar, feche esta janela e a da API.
 echo O banco e o Ollama continuam rodando. Para desligar: docker compose stop
-set PYTHONUTF8=1
-".venv\Scripts\python.exe" -m fastapi dev app/main.py
+call npm run dev -- --open
 pause
