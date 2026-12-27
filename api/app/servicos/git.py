@@ -226,4 +226,5 @@ def _anexar_diffs(mudancas: list[Mudanca], texto: str) -> None:
             continue
         if len(parte) > LIMITE_DIFF:
             parte = parte[:LIMITE_DIFF] + "\n[diff cortado por ser grande demais]\n"
-        mudanca.diff = parte
+        # O Postgres não aceita o caractere nulo em colunas de texto.
+        mudanca.diff = parte.replace("\0", "\ufffd")

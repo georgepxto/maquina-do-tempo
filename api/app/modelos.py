@@ -54,4 +54,43 @@ class RepositorioSaida(BaseModel):
     dono: str
     nome: str
     status: Status
+    erro: str | None = Field(description="Motivo da falha, quando o status é erro")
+    branch: str | None
+    total_commits: int
+    primeiro_commit: datetime | None
+    ultimo_commit: datetime | None
     criado_em: datetime
+
+
+class CommitResumo(BaseModel):
+    """Um ponto da linha do tempo."""
+
+    ordem: int
+    hash: str
+    autor: str
+    data: datetime
+    titulo: str
+    total_linhas: int = Field(description="Linhas do projeto depois deste commit")
+    arquivos: int
+    adicionadas: int
+    removidas: int
+
+
+class MudancaSaida(BaseModel):
+    caminho: str
+    caminho_antigo: str | None
+    tipo: str
+    adicionadas: int
+    removidas: int
+    diff: str | None = Field(description="Vazio quando o arquivo é binário")
+
+
+class CommitDetalhe(CommitResumo):
+    corpo: str
+    mudancas: list[MudancaSaida]
+
+
+class ArquivoSaida(BaseModel):
+    caminho: str
+    commits: int
+    existe: bool = Field(description="Falso se o arquivo já foi removido")

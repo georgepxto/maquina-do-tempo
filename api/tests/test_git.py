@@ -1,41 +1,9 @@
 """Cada teste cria um repositório pequeno e lê de volta. Nada usa a internet."""
 
-import os
-import subprocess
-
 import pytest
 
 from app.servicos import git
 from app.servicos.git import ErroGit, _clonar_endereco, gerado_por_ferramenta, ler_branch, ler_commits
-
-
-class Repo:
-    def __init__(self, pasta):
-        self.pasta = pasta
-        self.git("init", "-q", "-b", "main")
-
-    def git(self, *argumentos):
-        pessoa = {"NAME": "Ana Júlia", "EMAIL": "ana@exemplo.com", "DATE": "2026-01-02T03:04:05-03:00"}
-        ambiente = os.environ | {
-            "GIT_CONFIG_GLOBAL": "/dev/null",
-            "GIT_CONFIG_NOSYSTEM": "1",
-            **{f"GIT_{papel}_{k}": v for papel in ("AUTHOR", "COMMITTER") for k, v in pessoa.items()},
-        }
-        subprocess.run(["git", *argumentos], cwd=self.pasta, env=ambiente, check=True, capture_output=True)
-
-    def escrever(self, caminho, conteudo):
-        arquivo = self.pasta / caminho
-        arquivo.parent.mkdir(parents=True, exist_ok=True)
-        arquivo.write_bytes(conteudo if isinstance(conteudo, bytes) else conteudo.encode())
-
-    def commit(self, mensagem):
-        self.git("add", "-A")
-        self.git("commit", "-q", "--allow-empty", "-m", mensagem)
-
-
-@pytest.fixture
-def repo(tmp_path):
-    return Repo(tmp_path)
 
 
 def test_le_dados_e_ordem_dos_commits(repo):

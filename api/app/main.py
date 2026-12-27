@@ -8,13 +8,15 @@ from fastapi.responses import JSONResponse
 from psycopg import OperationalError
 
 from app.banco import pool
-from app.rotas import repositorios
+from app.rotas import commits, repositorios
+from app.servicos.importacao import marcar_interrompidas
 
 
 @asynccontextmanager
 async def ciclo_de_vida(_: FastAPI) -> AsyncIterator[None]:
     """O que vem antes do yield roda ao iniciar; o que vem depois, ao encerrar."""
     pool.open()
+    marcar_interrompidas()
     yield
     pool.close()
 
@@ -22,11 +24,12 @@ async def ciclo_de_vida(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title="Máquina do Tempo do Código",
     description="Importa o histórico de um repositório e responde por que o código mudou.",
-    version="0.2.0",
+    version="0.3.0",
     lifespan=ciclo_de_vida,
 )
 
 app.include_router(repositorios.router)
+app.include_router(commits.router)
 
 
 @app.exception_handler(OperationalError)
