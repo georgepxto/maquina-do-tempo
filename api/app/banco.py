@@ -26,7 +26,12 @@ pool = ConnectionPool(
     timeout=5,
     open=False,  # quem abre é o main.py, quando a API inicia
     check=ConnectionPool.check_connection,  # troca conexões que caíram
-    kwargs={"row_factory": dict_row},  # cada linha vem como dicionário
+    kwargs={
+        "row_factory": dict_row,  # cada linha vem como dicionário
+        # O Postgres compilava a consulta da lista de repositórios antes de rodar: 330 ms de
+        # preparo para 18 ms de trabalho. Isso só compensa em consultas muito maiores.
+        "options": "-c jit=off",
+    },
 )
 
 

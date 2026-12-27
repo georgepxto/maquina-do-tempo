@@ -52,7 +52,8 @@ interface Actor {
   camera: Camera | null
   /** `spent` soma os quadros mostrados, e não o relógio: se a página pesar, o voo espera em vez de pular. */
   flight: { from: Camera; to: Camera; spent: number; time: number; progress: number } | null
-  birth: { spent: number; time: number } | null
+  /** O tronco se abrindo do centro para a borda, quando a página carrega. */
+  birth: { spent: number; reach: number } | null
   shot: Shot | null
   previousShot: Shot | null
   sweep: number | null
@@ -66,6 +67,9 @@ export const DIVE_TIME = 640
 const LEAVE_TIME = 460
 const STEP_TIME = 420
 const MOVE_TIME = 760
+const BIRTH_TIME = 620
+/** Raio que já inclui a casca. */
+const BARK = 1.06
 /** Acima deste raio a câmera está perto de um anel, e não vendo o tronco. */
 const CLOSE = 1200
 /** Sobra em volta da imagem do anel de perto, em pixels. */
@@ -122,6 +126,10 @@ class Shapes {
   private sprites: Sprite[] = []
 
   constructor(readonly trunk: Trunk) {}
+
+  has(radius: number) {
+    return this.sprites.some((sprite) => sprite.radius === radius)
+  }
 
   /**
    * A madeira inteira, desenhada uma vez para este tamanho. Em movimento, serve uma imagem
@@ -375,9 +383,7 @@ export class Stage {
         sweep: null,
       }
       if (!previous && !still && !scene.growing && (scene.view === 'mini' || scene.view === 'whole')) {
-        actor.birth = { spent: 0, time: 1500 + Math.min(4, this.actors.size) * 220 }
-        actor.shown = 0.6
-        actor.zoom = 1
+        actor.birth = { spent: -70 * Math.min(6, this.actors.size), reach: 0 }
       }
       this.actors.set(id, actor)
     }
@@ -544,6 +550,7 @@ export class Stage {
     }
 
     let ringOpen = false
+    let prepared = false
     for (const [id, actor] of this.actors) {
       const { scene, flight, birth } = actor
       const size = scene.trunk.size
@@ -586,10 +593,17 @@ export class Stage {
 
       if (birth) {
         alive = true
-        birth.spent += passed
-        const t = Math.min(1, birth.spent / birth.time)
-        actor.shown = Math.max(0.6, (1 - (1 - t) ** 2.4) * size)
-        if (t === 1) actor.birth = null
+        const size = actor.camera ? this.spriteRadius(actor) : 0
+        if (size && !actor.shapes.has(size)) {
+          // Uma imagem por quadro, e só depois o tronco começa a abrir.
+          if (!prepared) actor.shapes.sprite(size, false)
+          prepared = true
+        } else if (size) {
+          birth.spent += passed
+          const t = between01(birth.spent, 0, BIRTH_TIME)
+          birth.reach = BARK * (1 - (1 - t) ** 3)
+          if (t === 1) actor.birth = null
+        }
       } else {
         const target = scene.growing || scene.view === 'whole' ? (scene.until ?? size - 1) + 1 : size
         actor.shown = near(actor.shown, target, 0.16)
@@ -758,7 +772,7 @@ export class Stage {
   private stamp(ctx: CanvasRenderingContext2D, actor: Actor, view: View, size: number, edge = Infinity) {
     const { canvas, radius } = actor.shapes.sprite(size, !this.moving)
     ctx.save()
-    if (edge < 1) {
+    if (edge < BARK) {
       this.zoom(ctx, view)
       ctx.clip(actor.shapes.ringAt(edge))
     }
@@ -815,7 +829,14 @@ export class Stage {
   }
 
   private wood(ctx: CanvasRenderingContext2D, actor: Actor, now: number) {
-    const { scene, shapes, camera, alpha } = actor
+    const { scene, shapes, camera, alpha, birth } = actor
+    if (birth) {
+      if (birth.reach < 0.01) return
+      const { radius, focal, x, y } = camera!
+      ctx.globalAlpha = alpha
+      this.stamp(ctx, actor, { x: x - radius * focal, y, radius }, this.spriteRadius(actor), birth.reach)
+      return
+    }
     const { rings, size } = scene.trunk
     const shown = Math.min(size, actor.shown)
     const count = Math.ceil(shown)
@@ -835,7 +856,7 @@ export class Stage {
       drawWood(ctx, shapes, radius, { count, partial, lit: actor.lit, dim: actor.dim })
     } else {
       // Anéis mais novos que a data escolhida viram um rastro.
-      const ghost = scene.view === 'whole' && !whole && !actor.birth ? 0.16 * (1 - actor.zoom) : 0
+      const ghost = scene.view === 'whole' && !whole ? 0.16 * (1 - actor.zoom) : 0
       if (ghost > 0.01) {
         ctx.globalAlpha = alpha * ghost
         this.stamp(ctx, actor, view, sprite)
