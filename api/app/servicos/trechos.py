@@ -10,8 +10,8 @@ from dataclasses import dataclass
 
 from app.servicos.git import Commit, gerado_por_ferramenta
 
-TAMANHO = 1500  # caracteres
-SOBREPOSICAO = 200  # o fim de um trecho se repete no começo do próximo
+TAMANHO = 800  # caracteres
+SOBREPOSICAO = 150  # o fim de um trecho se repete no começo do próximo
 
 
 @dataclass

@@ -12,7 +12,7 @@ const verdicts: Record<Verdict, { icon: LucideIcon; title: string; detail: strin
   pista: {
     icon: CircleHelp,
     title: 'Só uma pista',
-    detail: 'O histórico mostra a mudança, mas ninguém escreveu o motivo.',
+    detail: 'Achei a mudança, mas não uma frase que diga o motivo.',
   },
   nao_encontrado: {
     icon: CircleSlash,
@@ -73,7 +73,7 @@ export function Searching({ question }: { question: string }) {
       <p role="status">Lendo o histórico e conferindo as citações.</p>
       <p className="searching-time">
         {seconds < 25
-          ? `${seconds} s. Costuma levar uns 15.`
+          ? `${seconds} s. Costuma levar uns 10.`
           : `${seconds} s. A primeira pergunta demora mais, porque o modelo ainda está sendo carregado.`}
       </p>
     </article>

@@ -5,6 +5,7 @@ existe, mas não que ele explique o motivo: isso só a avaliação mede.
 """
 
 import re
+import unicodedata
 from collections.abc import Sequence
 from typing import Any
 
@@ -37,12 +38,27 @@ def conferir(citacoes: Sequence[Citacao], trechos: Sequence[dict[str, Any]]) -> 
         origem = trechos[achado]
         evidencias.append(
             {campo: origem[campo] for campo in ("hash", "data", "titulo", "origem", "caminho")}
-            | {"citacao": citacao.texto.strip()}
+            | {"citacao": citacao.texto.strip(), "contexto": origem["texto"]}
         )
     return evidencias
 
 
 def _simplificar(texto: str) -> str:
-    """Ignora o que muda sem alterar o conteúdo: espaços, maiúsculas e os sinais do diff."""
-    texto = re.sub(r"^[ \t]*[-+*•]", " ", texto, flags=re.MULTILINE)
-    return re.sub(r"\s+", " ", texto).strip(" \"'“”`.;…").casefold()
+    """Só as palavras, em minúsculas e na ordem. A LLM copia as palavras certas, mas muda
+    aspas, crases, quebras de linha e sinais de diff ou de comentário."""
+    return " ".join(re.findall(r"\w+", texto.casefold()))
+
+
+# Uma razão quase sempre vem com uma destas palavras. Exigir uma delas evita que a descrição
+# de uma novidade ("permite escolher a cor") passe por motivo. Na dúvida, a resposta fica como
+# "pista", que é o erro menos grave: esconder um motivo é melhor que inventar um.
+MARCAS_DE_RAZAO = re.compile(
+    r"\b(porque|pois|por isso|ja que|uma vez que|devido|para (?:nao|que|\w+[aeio]r)|senao|"
+    r"evit\w*|imped\w*|exig\w*|dispens\w*|obrigatori\w*|because|since|so that|in order to|"
+    r"avoid\w*|prevent\w*|otherwise|requir\w*|instead of|rather than|due to|costs?)\b"
+)
+
+
+def diz_a_razao(frase: str) -> bool:
+    sem_acento = unicodedata.normalize("NFKD", frase.casefold()).encode("ascii", "ignore").decode()
+    return MARCAS_DE_RAZAO.search(sem_acento) is not None

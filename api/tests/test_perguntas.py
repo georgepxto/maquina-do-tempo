@@ -20,14 +20,12 @@ def llm(api, github, monkeypatch):
 
     chamadas = []
 
-    def usar(resposta="Resposta.", motivo=True, citacoes=()):
+    def usar(resposta="Resposta.", motivo="", citacoes=(), mudou="Usa cache."):
         def perguntar(sistema, usuario, formato):
             chamadas.append(usuario)
-            return formato(
-                resposta=resposta,
-                motivo_registrado=motivo,
-                citacoes=[{"trecho": n, "texto": t} for n, t in citacoes],
-            )
+            if "citacoes" in formato.model_fields:
+                return formato(citacoes=[{"trecho": n, "texto": t} for n, t in citacoes])
+            return formato(frase_do_motivo=motivo, o_que_mudou=mudou, resposta=resposta)
 
         monkeypatch.setattr(modulo, "perguntar", perguntar)
         return chamadas
@@ -40,7 +38,7 @@ def perguntar(api, texto="usa cache porque a leitura do disco era lenta", **extr
 
 
 def test_responde_com_o_commit_citado(api, llm):
-    llm("Porque o disco era lento.", True, [(1, "a leitura do disco era lenta")])
+    llm("Porque o disco era lento.", "porque a leitura do disco era lenta", [(1, "a leitura do disco era lenta")])
 
     resposta = perguntar(api)
 
@@ -50,14 +48,29 @@ def test_responde_com_o_commit_citado(api, llm):
     assert [e["titulo"] for e in dados["evidencias"]] == ["Cria o leitor"]
 
 
-def test_sem_motivo_escrito_e_so_uma_pista(api, llm):
-    llm("Mudou, mas sem motivo.", False, [(1, "a leitura do disco era lenta")])
+def test_o_motivo_vira_a_primeira_citacao(api, llm):
+    llm("Era lento.", "Usa cache porque a leitura do disco era lenta.", [(1, "Usa cache porque")])
+    citacoes = [e["citacao"] for e in perguntar(api).json()["evidencias"]]
+    assert citacoes == ["Usa cache porque a leitura do disco era lenta."]
+
+
+def test_sem_motivo_escrito_nao_ha_suposicao(api, llm):
+    llm("Para agradar os usuários.", "", [(1, "a leitura do disco era lenta")], "Usa cache, para melhorar a experiência. Lê o disco.")
+
+    dados = perguntar(api).json()
+
+    assert dados["situacao"] == "pista"
+    assert dados["resposta"] == "Usa cache. Lê o disco. Não encontrei o motivo escrito no histórico."
+
+
+def test_descricao_de_novidade_nao_e_motivo(api, llm):
+    llm("Permite cache.", "Usa cache", [(1, "Usa cache porque a leitura")])
 
     assert perguntar(api).json()["situacao"] == "pista"
 
 
 def test_citacao_inventada_derruba_a_resposta(api, llm):
-    llm("Invenção convincente.", True, [(1, "o cliente pediu essa mudança")])
+    llm("Invenção convincente.", "o cliente pediu", [(1, "o cliente pediu essa mudança")])
 
     dados = perguntar(api).json()
 
@@ -78,8 +91,9 @@ def test_data_limite_esconde_o_futuro(api, llm):
     perguntar(api)
     perguntar(api, ate="2026-02-15T00:00:00Z")
 
-    assert "Remove o cache" in chamadas[0]
-    assert "Remove o cache" not in chamadas[1] and "Cria o leitor" in chamadas[1]
+    antes, depois = chamadas[0], chamadas[2]
+    assert "Remove o cache" in antes
+    assert "Remove o cache" not in depois and "Cria o leitor" in depois
 
 
 def test_filtro_de_arquivo_segue_o_nome_antigo(api, llm):
@@ -105,3 +119,25 @@ def test_entrada_invalida(api, llm):
     llm()
     assert perguntar(api, "oi").status_code == 422
     assert perguntar(api, ate="2026-02-15T00:00:00").status_code == 422  # sem fuso horário
+
+
+def test_motivo_que_nao_esta_nas_citacoes_nao_conta(api, llm):
+    llm("Porque sim.", "para melhorar a experiência", [(1, "a leitura do disco era lenta")])
+
+    assert perguntar(api).json()["situacao"] == "pista"
+
+
+def test_quem_responde_so_ve_os_trechos_citados(api, llm):
+    chamadas = llm(citacoes=[(1, "a leitura do disco era lenta"), (1, "frase inventada pela LLM")])
+
+    perguntar(api)
+
+    assert "Usa cache porque a leitura do disco era lenta" in chamadas[1]
+    assert "inventada" not in chamadas[1] and "Remove o cache" not in chamadas[1]
+
+
+def test_pergunta_generica_funciona_com_filtro_de_arquivo(api, llm):
+    chamadas = llm(citacoes=[(1, "a leitura do disco era lenta")])
+
+    assert perguntar(api, "xyz qualquer coisa", arquivo="leitor.txt").json()["situacao"] == "pista"
+    assert "sobre o arquivo leitor.txt" in chamadas[0]

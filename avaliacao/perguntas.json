@@ -1,0 +1,192 @@
+{
+  "repositorio": "georgepxto/wireless-battery-rust",
+  "ajuste": [
+    {
+      "id": "1",
+      "texto": "Por que o Bluetooth parou de usar a busca do Windows?",
+      "commits": [
+        "f56eb98"
+      ],
+      "situacoes": [
+        "registrado"
+      ],
+      "resposta_contem": "mem[óo]ria"
+    },
+    {
+      "id": "2",
+      "texto": "Por que a licença mudou para GPL-3.0?",
+      "commits": [
+        "bcc7219"
+      ],
+      "situacoes": [
+        "registrado"
+      ],
+      "resposta_contem": "portad|derivad|inclui"
+    },
+    {
+      "id": "3",
+      "texto": "Por que a versão do hidapi ficou travada na 2.6.4?",
+      "commits": [
+        "206146e",
+        "b36b6c4"
+      ],
+      "situacoes": [
+        "registrado"
+      ],
+      "resposta_contem": "dlltool"
+    },
+    {
+      "id": "4",
+      "texto": "Por que o HeadsetControl só é consultado a cada 3 minutos?",
+      "commits": [
+        "41d2ce9"
+      ],
+      "situacoes": [
+        "registrado"
+      ],
+      "resposta_contem": "processo"
+    },
+    {
+      "id": "5",
+      "texto": "Por que o resources.o já vem compilado no repositório?",
+      "commits": [
+        "a76b09a",
+        "b36b6c4"
+      ],
+      "situacoes": [
+        "registrado"
+      ],
+      "resposta_contem": "windres|rc\\.exe|toolchain"
+    },
+    {
+      "id": "6",
+      "texto": "Por que os teclados MCHOSE são consultados no máximo a cada 10 minutos?",
+      "commits": [
+        "dc082ed"
+      ],
+      "situacoes": [
+        "registrado"
+      ],
+      "resposta_contem": "acord"
+    },
+    {
+      "id": "7",
+      "texto": "Por que o hidapi foi removido?",
+      "commits": [
+        "bcc7219"
+      ],
+      "situacoes": [
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "API|direta"
+    },
+    {
+      "id": "8",
+      "texto": "Por que o ícone da bandeja virou um widget na barra de tarefas?",
+      "commits": [
+        "a76b09a"
+      ],
+      "situacoes": [
+        "pista"
+      ],
+      "resposta_contem": "n[ãa]o (encontrei|foi|est[áa]|[ée]|h[áa])"
+    },
+    {
+      "id": "9",
+      "texto": "Por que os ícones ganharam as cores das marcas?",
+      "commits": [
+        "948832f"
+      ],
+      "situacoes": [
+        "pista"
+      ],
+      "resposta_contem": "n[ãa]o (encontrei|foi|est[áa]|[ée]|h[áa])"
+    },
+    {
+      "id": "10",
+      "texto": "Por que foi criado um histórico de bateria?",
+      "commits": [
+        "1e64000"
+      ],
+      "situacoes": [
+        "pista"
+      ],
+      "resposta_contem": "n[ãa]o (encontrei|foi|est[áa]|[ée]|h[áa])"
+    }
+  ],
+  "reservadas": [
+    {
+      "id": "a",
+      "texto": "Por que a leitura do Bluetooth é menos frequente que a dos outros aparelhos?",
+      "commits": [
+        "9a96a81",
+        "206146e"
+      ],
+      "situacoes": [
+        "registrado"
+      ],
+      "resposta_contem": "r[áa]dio|acord"
+    },
+    {
+      "id": "b",
+      "texto": "Por que a AULA F75 não mostra a porcentagem quando está no cabo?",
+      "commits": [
+        "206146e",
+        "bcc7219",
+        "d016ade"
+      ],
+      "situacoes": [
+        "registrado"
+      ],
+      "resposta_contem": "100|fix"
+    },
+    {
+      "id": "c",
+      "texto": "Quando o app passou a ler o DualSense?",
+      "commits": [
+        "41d2ce9"
+      ],
+      "situacoes": [
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "2026|0\\.5|17"
+    },
+    {
+      "id": "d",
+      "texto": "Por que os testes do Logitech usam um receptor simulado?",
+      "commits": [
+        "f56eb98"
+      ],
+      "situacoes": [
+        "pista"
+      ],
+      "resposta_contem": "n[ãa]o (encontrei|foi|est[áa]|[ée]|h[áa])"
+    },
+    {
+      "id": "e",
+      "texto": "O que mudou neste arquivo e por quê?",
+      "commits": [
+        "f56eb98",
+        "71addcb",
+        "206146e"
+      ],
+      "situacoes": [
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": ".",
+      "arquivo": "src/bluetooth.rs"
+    },
+    {
+      "id": "f",
+      "texto": "Por que o projeto usa React?",
+      "commits": [],
+      "situacoes": [
+        "nao_encontrado"
+      ],
+      "resposta_contem": "."
+    }
+  ]
+}

@@ -32,12 +32,7 @@ export function parseDiff(diff: string): DiffLine[] {
   return result
 }
 
-const simplify = (text: string) =>
-  text
-    .replace(/^[ \t]*[-+*•]/gm, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase()
+const simplify = (text: string) => (text.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? []).join(' ')
 
 export function isQuoted(line: string, quotes: string[]) {
   const text = simplify(line)

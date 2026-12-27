@@ -65,7 +65,7 @@ def aplicacao():
     except psycopg.OperationalError:
         pytest.skip("Banco desligado")
     with psycopg.connect(config.conexao) as conexao:
-        conexao.execute((RAIZ / "db" / "schema.sql").read_text(encoding="utf-8"))
+        conexao.execute((RAIZ / "db" / "schema.sql").read_text(encoding="utf-8"))  # as migrações rodam com a API
 
     from fastapi.testclient import TestClient
 

@@ -30,7 +30,7 @@ export function Home() {
           <h1>Volte ao dia em que o código mudou</h1>
           <p>
             Todo repositório guarda o que aconteceu, mas nem sempre o motivo. Pergunte em português: a
-            resposta traz o commit citado e avisa quando ninguém escreveu o porquê.
+            resposta traz o commit citado e avisa quando não acha o porquê.
           </p>
           {canImport && <ImportForm />}
         </section>

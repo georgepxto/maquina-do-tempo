@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from psycopg import OperationalError
 
-from app.banco import pool
+from app.banco import aplicar_migracoes, pool
 from app.rotas import busca, commits, perguntas, repositorios
 from app.servicos.importacao import marcar_interrompidas
 from app.servicos.ollama import ErroIA
@@ -17,6 +17,7 @@ from app.servicos.ollama import ErroIA
 async def ciclo_de_vida(_: FastAPI) -> AsyncIterator[None]:
     """O que vem antes do yield roda ao iniciar; o que vem depois, ao encerrar."""
     pool.open()
+    aplicar_migracoes()
     marcar_interrompidas()
     yield
     pool.close()
@@ -25,7 +26,7 @@ async def ciclo_de_vida(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title="Máquina do Tempo do Código",
     description="Importa o histórico de um repositório e responde por que o código mudou.",
-    version="0.5.0",
+    version="0.6.0",
     lifespan=ciclo_de_vida,
 )
 
