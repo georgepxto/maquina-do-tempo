@@ -1,11 +1,22 @@
 """Peças usadas por vários testes. O pytest carrega este arquivo sozinho."""
 
 import os
+import re
 import subprocess
+import zlib
+from contextlib import contextmanager
+from pathlib import Path
 
 import pytest
 
 BANCO_DE_TESTE = "maquina_do_tempo_teste"
+
+# Antes de qualquer teste importar a configuração: ela é lida uma vez só, e nenhum
+# teste pode enxergar o banco de verdade.
+os.environ["POSTGRES_DB"] = BANCO_DE_TESTE
+if not (Path(__file__).parents[2] / ".env").exists():
+    os.environ.setdefault("POSTGRES_USER", "teste")
+    os.environ.setdefault("POSTGRES_PASSWORD", "teste")
 
 
 class Repo:
@@ -40,12 +51,10 @@ def repo(tmp_path):
 @pytest.fixture(scope="session")
 def aplicacao():
     """A API ligada a um banco só de testes. Os seus dados não são tocados."""
-    psycopg = pytest.importorskip("psycopg")
-    os.environ["POSTGRES_DB"] = BANCO_DE_TESTE
-    try:
-        from app.config import RAIZ, config
-    except ValueError:
-        pytest.skip("Sem o arquivo .env")
+    import psycopg
+
+    from app.config import RAIZ, config
+
     assert config.postgres_db == BANCO_DE_TESTE
 
     administracao = psycopg.conninfo.make_conninfo(config.conexao, dbname="postgres")
@@ -74,3 +83,30 @@ def api(aplicacao):
     with pool.connection() as conexao:
         conexao.execute("TRUNCATE repositorios RESTART IDENTITY CASCADE")
     return aplicacao
+
+
+def embeddings_de_mentira(textos):
+    """Conta palavras em 1024 posições: textos com palavras em comum ficam próximos."""
+    vetores = []
+    for texto in textos:
+        vetor = [0.0] * 1024
+        for palavra in re.findall(r"\w+", texto.lower()):
+            vetor[zlib.crc32(palavra.encode()) % 1024] += 1
+        vetores.append(vetor)
+    return vetores
+
+
+@pytest.fixture
+def github(api, repo, monkeypatch):
+    """Troca o GitHub pelo repositório do teste e o Ollama por embeddings de mentira."""
+    from app.servicos import embeddings, importacao
+    from app.servicos.git import _clonar_endereco
+
+    @contextmanager
+    def clonar(dono, nome):
+        with _clonar_endereco(repo.pasta.as_uri()) as pasta:
+            yield pasta
+
+    monkeypatch.setattr(importacao, "clonar", clonar)
+    monkeypatch.setattr(embeddings, "gerar", embeddings_de_mentira)
+    return repo

@@ -11,11 +11,24 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo Subindo o banco. Na primeira vez, o download demora um pouco...
+echo Subindo o banco e o Ollama. Na primeira vez, sao alguns GB de download e demora...
 docker compose up -d --wait
 if errorlevel 1 (
     echo.
-    echo O banco nao subiu. Veja o erro acima.
+    echo O banco ou o Ollama nao subiu. Veja o erro acima.
+    pause
+    exit /b 1
+)
+
+docker compose exec -T ollama ollama show bge-m3 >nul 2>nul
+if errorlevel 1 (
+    echo Baixando o modelo de embeddings, cerca de 1,2 GB...
+    docker compose exec -T ollama ollama pull bge-m3
+)
+docker compose exec -T ollama ollama show bge-m3 >nul 2>nul
+if errorlevel 1 (
+    echo.
+    echo O modelo nao foi baixado. Confira a internet e tente de novo.
     pause
     exit /b 1
 )
@@ -46,7 +59,7 @@ start "" /min cmd /c "timeout /t 5 /nobreak >nul & start http://127.0.0.1:8000/d
 
 echo.
 echo API em http://127.0.0.1:8000/docs  -  para parar: Ctrl+C
-echo O banco continua rodando. Para desligar: docker compose stop
+echo O banco e o Ollama continuam rodando. Para desligar: docker compose stop
 set PYTHONUTF8=1
 ".venv\Scripts\python.exe" -m fastapi dev app/main.py
 pause

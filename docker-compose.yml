@@ -21,5 +21,28 @@ services:
       timeout: 3s
       retries: 20
 
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      # A 11435 evita conflito com um Ollama instalado direto no Windows.
+      - "127.0.0.1:${OLLAMA_PORT:-11435}:11434"
+    volumes:
+      # Os modelos têm alguns GB. No volume, são baixados uma vez só.
+      - modelos:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    # Usa a placa de vídeo NVIDIA. Em uma máquina sem ela, remova este bloco "deploy".
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
 volumes:
   dados_do_banco:
+  modelos:

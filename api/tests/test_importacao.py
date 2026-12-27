@@ -4,26 +4,9 @@ O TestClient só devolve a resposta depois que a tarefa em segundo plano termina
 então o resultado já pode ser conferido na linha seguinte.
 """
 
-from contextlib import contextmanager
-
 import pytest
 
 URL = {"url": "https://github.com/ana/projeto"}
-
-
-@pytest.fixture
-def github(api, repo, monkeypatch):
-    """Faz a API clonar o repositório do teste em vez de ir à internet."""
-    from app.servicos import importacao
-    from app.servicos.git import _clonar_endereco
-
-    @contextmanager
-    def clonar(dono, nome):
-        with _clonar_endereco(repo.pasta.as_uri()) as pasta:
-            yield pasta
-
-    monkeypatch.setattr(importacao, "clonar", clonar)
-    return repo
 
 
 def historico(repo):

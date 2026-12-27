@@ -94,3 +94,13 @@ class ArquivoSaida(BaseModel):
     caminho: str
     commits: int
     existe: bool = Field(description="Falso se o arquivo já foi removido")
+
+
+class TrechoEncontrado(BaseModel):
+    hash: str
+    data: datetime
+    titulo: str
+    origem: str = Field(description="mensagem ou diff")
+    caminho: str | None
+    texto: str
+    semelhanca: float = Field(description="Quanto mais perto de 1, mais parecido")

@@ -8,7 +8,8 @@ from fastapi.responses import JSONResponse
 from psycopg import OperationalError
 
 from app.banco import pool
-from app.rotas import commits, repositorios
+from app.rotas import busca, commits, repositorios
+from app.servicos.embeddings import ErroIA
 from app.servicos.importacao import marcar_interrompidas
 
 
@@ -24,17 +25,23 @@ async def ciclo_de_vida(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title="Máquina do Tempo do Código",
     description="Importa o histórico de um repositório e responde por que o código mudou.",
-    version="0.3.0",
+    version="0.4.0",
     lifespan=ciclo_de_vida,
 )
 
 app.include_router(repositorios.router)
 app.include_router(commits.router)
+app.include_router(busca.router)
 
 
 @app.exception_handler(OperationalError)
 def banco_fora_do_ar(_: Request, __: OperationalError) -> JSONResponse:
     return JSONResponse({"detail": "Banco de dados fora do ar"}, status_code=503)
+
+
+@app.exception_handler(ErroIA)
+def ia_fora_do_ar(_: Request, erro: ErroIA) -> JSONResponse:
+    return JSONResponse({"detail": str(erro)}, status_code=503)
 
 
 @app.get("/saude", tags=["sistema"])

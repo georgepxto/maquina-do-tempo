@@ -18,6 +18,14 @@ class Config(BaseSettings):
     postgres_host: str = "127.0.0.1"
     postgres_port: int = 5433
 
+    ollama_host: str = "127.0.0.1"
+    ollama_port: int = 11435
+    modelo_embeddings: str = "bge-m3"
+
+    @property
+    def ollama_url(self) -> str:
+        return f"http://{self.ollama_host}:{self.ollama_port}"
+
     @property
     def conexao(self) -> str:
         return make_conninfo(

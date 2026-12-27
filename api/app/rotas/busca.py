@@ -1,0 +1,26 @@
+"""Busca nos trechos, sem a LLM. Mostra o que o RAG vai receber no Dia 6."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Query
+
+from app.banco import pool
+from app.modelos import TrechoEncontrado
+from app.rotas.repositorios import NAO_ENCONTRADO, IdRepositorio, obter
+from app.servicos import busca, embeddings
+
+router = APIRouter(prefix="/repositorios/{repositorio_id}", tags=["busca"], responses=NAO_ENCONTRADO)
+
+
+@router.get("/busca", responses={503: {"description": "IA ou banco fora do ar"}})
+def buscar_trechos(
+    repositorio_id: IdRepositorio,
+    texto: Annotated[str, Query(min_length=2, max_length=500, examples=["economizar memória"])],
+    limite: Annotated[int, Query(ge=1, le=20)] = 8,
+) -> list[TrechoEncontrado]:
+    with pool.connection() as conexao:
+        obter(conexao, repositorio_id)
+    vetor = embeddings.gerar_um(texto)  # sem segurar uma conexão enquanto a IA trabalha
+    with pool.connection() as conexao:
+        linhas = busca.por_sentido(conexao, repositorio_id, vetor, limite)
+    return [TrechoEncontrado.model_validate(linha) for linha in linhas]

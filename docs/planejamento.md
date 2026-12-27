@@ -170,6 +170,7 @@ erDiagram
 | GET | `/repositorios/{id}/commits` | Linha do tempo; aceita `?arquivo=` | Público | 4 |
 | GET | `/repositorios/{id}/commits/{hash}` | Um commit com os diffs | Público | 4 |
 | GET | `/repositorios/{id}/arquivos` | Arquivos para o filtro | Público | 4 |
+| GET | `/repositorios/{id}/busca?texto=` | Trechos mais parecidos, sem a LLM | Público, com limite | 5 |
 | POST | `/repositorios/{id}/perguntas` | Pergunta; aceita `arquivo` e `ate` | Público, com limite | 6 |
 | GET | `/repositorios/{id}/resumo?desde=` | Resumo do período | Chave | 14 |
 
