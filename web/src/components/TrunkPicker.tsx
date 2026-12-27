@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { formatDay, formatNumber } from '../lib/format'
 import type { Scene } from '../lib/stage'
 import { ringAt, type Trunk } from '../lib/trunk'
@@ -16,10 +16,14 @@ interface Props {
   disabled?: boolean
 }
 
-/** O tronco com o mouse: passar mostra o commit, clicar escolhe, clicar duas vezes abre. */
+/**
+ * Com o mouse, passar mostra o commit, clicar escolhe e clicar duas vezes abre.
+ * Com o dedo, tocar escolhe, e arrastar para os lados percorre os anéis até soltar.
+ */
 export function TrunkPicker({ repoId, trunk, commits, scene, selected, onSelect, onOpen, disabled = false }: Props) {
   const stage = useStage()
-  const [hover, setHover] = useState<{ ring: number; x: number; y: number; left: boolean } | null>(null)
+  const [hover, setHover] = useState<{ ring: number; x: number; y: number; side: 'left' | 'right' | 'above' } | null>(null)
+  const dragged = useRef(false)
   const slot = useTrunkSlot<HTMLButtonElement>(repoId, {
     ...scene,
     trunk,
@@ -33,12 +37,24 @@ export function TrunkPicker({ repoId, trunk, commits, scene, selected, onSelect,
     return ring < 0 ? null : ring
   }
 
-  function move(event: MouseEvent<HTMLButtonElement>) {
+  function move(event: PointerEvent<HTMLButtonElement>) {
+    const touch = event.pointerType !== 'mouse'
     const ring = pointed(event)
-    if (ring === null) return setHover(null)
+    if (ring === null) return touch ? undefined : setHover(null)
     const box = event.currentTarget.getBoundingClientRect()
     const x = event.clientX - box.left
-    setHover({ ring, x, y: event.clientY - box.top, left: x > box.width / 2 })
+    const y = event.clientY - box.top
+    if (!touch) return setHover({ ring, x, y, side: x > box.width / 2 ? 'left' : 'right' })
+    // Acima do dedo, e sem passar das bordas da tela.
+    dragged.current = true
+    const half = Math.min(135, box.width / 2)
+    setHover({ ring, x: Math.max(half, Math.min(box.width - half, x)), y: Math.max(84, y - 34), side: 'above' })
+  }
+
+  function release(event: PointerEvent) {
+    if (event.pointerType === 'mouse' || !hover) return
+    setHover(null)
+    onSelect(hover.ring)
   }
 
   function keys(event: KeyboardEvent) {
@@ -62,21 +78,25 @@ export function TrunkPicker({ repoId, trunk, commits, scene, selected, onSelect,
             ? `Commit escolhido: ${formatDay(current.data)}, ${current.titulo}. Setas trocam, Enter abre.`
             : `Histórico com ${formatNumber(commits.length)} commits. Use as setas para escolher um.`
         }
-        onMouseMove={move}
-        onMouseLeave={() => setHover(null)}
+        onPointerDown={() => (dragged.current = false)}
+        onPointerMove={move}
+        onPointerUp={release}
+        onPointerCancel={() => setHover(null)}
+        onPointerLeave={() => setHover(null)}
         onKeyDown={keys}
         onDoubleClick={(event) => {
           const ring = pointed(event)
           if (ring !== null) onOpen(selected ?? ring)
         }}
         onClick={(event) => {
+          if (dragged.current && event.nativeEvent instanceof window.PointerEvent && event.nativeEvent.pointerType !== 'mouse') return
           if (event.detail === 0) return onOpen(selected ?? commits.length - 1)
           const ring = pointed(event)
           if (ring !== null && event.detail === 1) onSelect(ring)
         }}
       />
       {pointedCommit && !disabled && (
-        <p className={hover.left ? 'tooltip is-left' : 'tooltip'} style={{ left: hover.x, top: hover.y }} aria-hidden="true">
+        <p className={`tooltip is-${hover.side}`} style={{ left: hover.x, top: hover.y }} aria-hidden="true">
           <strong>{formatDay(pointedCommit.data)}</strong>
           <span>{pointedCommit.titulo}</span>
         </p>

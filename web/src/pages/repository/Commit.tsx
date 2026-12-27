@@ -67,7 +67,7 @@ export function Commit() {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
       // Dentro do diff, as setas rolam o código.
       if (event.target instanceof Element && event.target.closest('.diff, input, textarea')) return
-      if (event.key === 'Escape') navigate(from)
+      if (event.key === 'Escape') navigate(from, { state: { back: true } })
       if (event.key === 'ArrowLeft') go(ring - 1)
       if (event.key === 'ArrowRight') go(ring + 1)
     }
@@ -105,7 +105,7 @@ export function Commit() {
         </div>
       </div>
       <article className="commit" key={hash} tabIndex={0} aria-label="Commit">
-        <Link to={from} className="back">
+        <Link to={from} state={{ back: true }} className="back">
           <ChevronLeft aria-hidden="true" /> {backText}
         </Link>
         <p className="huge-date">{formatDay(commit.data)}</p>

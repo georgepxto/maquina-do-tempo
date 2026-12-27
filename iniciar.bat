@@ -81,5 +81,12 @@ echo.
 echo Tela: http://127.0.0.1:5173    API: http://127.0.0.1:8000/docs
 echo Para parar, feche esta janela e a da API.
 echo O banco e o Ollama continuam rodando. Para desligar: docker compose stop
-call npm run app
+if /i "%~1"=="celular" (
+    echo.
+    echo No celular, na mesma rede Wi-Fi, abra o endereco que aparecer em "Network".
+    echo Se o Windows perguntar, permita o acesso so em redes privadas.
+    call npm run app:celular
+) else (
+    call npm run app
+)
 pause

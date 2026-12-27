@@ -11,7 +11,9 @@ import { trunkOf } from '../lib/trunk'
 import type { Commit, Repo } from '../types'
 
 // Só no seu computador: em desenvolvimento ou na versão que o iniciar.bat abre.
-const canImport = import.meta.env.DEV || import.meta.env.MODE === 'pc'
+// Pelo celular, na mesma rede, a tela só consulta e pergunta.
+const canImport =
+  (import.meta.env.DEV || import.meta.env.MODE === 'pc') && ['127.0.0.1', 'localhost'].includes(location.hostname)
 
 export function Home() {
   const repos = useQuery({

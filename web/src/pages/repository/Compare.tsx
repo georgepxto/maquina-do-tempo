@@ -43,7 +43,7 @@ function Halves() {
   const presets = [
     { name: 'Última semana', days: 7 },
     { name: 'Último mês', days: 30 },
-    { name: 'Desde o começo', days: Infinity },
+    { name: 'Tudo', days: Infinity },
   ].map((preset) => {
     // O retrato de antes do período: o último commit que ficou de fora dele.
     const inside = commits.findIndex((commit) => newest - Date.parse(commit.data) <= preset.days * 864e5)
@@ -62,7 +62,7 @@ function Halves() {
     .slice(0, 5)
 
   return (
-    <main className="split">
+    <main className="split comparison">
       <div className="side compare">
         <h1>{days > 0 ? `O que cresceu em ${plural(days, 'dia', 'dias')}` : 'O que cresceu em menos de um dia'}</h1>
         <p className="lead">

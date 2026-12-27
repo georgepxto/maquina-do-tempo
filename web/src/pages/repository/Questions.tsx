@@ -8,15 +8,16 @@ import { TrunkPicker } from '../../components/TrunkPicker'
 import { Verdict } from '../../components/Verdict'
 import { formatDay, formatNumber, isReading, readingShare, readingText, shortHash } from '../../lib/format'
 import { samplesFor } from '../../lib/samples'
+import { bringIntoView, isNarrow } from '../../lib/screen'
 import type { Answer, Evidence } from '../../types'
 import { growthStep } from './Arrival'
 import { useRepository } from './Repository'
 
 export function Questions() {
-  const { repo, commits, limit, setLimit, answers, answer, show, ask, continuing, restart } = useRepository()
+  const { repo, commits, limit, setLimit, setSelected, answers, answer, show, ask, continuing, restart } = useRepository()
   const [text, setText] = useState('')
   const [error, setError] = useState('')
-  const result = useRef<HTMLDivElement>(null)
+  const page = useRef<HTMLElement>(null)
 
   function submit(question: string) {
     if (question.length < 5) {
@@ -25,9 +26,12 @@ export function Questions() {
     }
     setText('')
     setError('')
+    setSelected(null)
     ask.mutate(question)
-    if (window.matchMedia('(max-width: 900px)').matches) {
-      requestAnimationFrame(() => result.current?.scrollIntoView({ block: 'start' }))
+    if (isNarrow()) {
+      // Fecha o teclado e mostra o tronco, com a busca correndo e a resposta logo abaixo.
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+      bringIntoView(page.current!.querySelector('.trunk-side'))
     }
   }
 
@@ -35,7 +39,7 @@ export function Questions() {
   const others = answers.filter((a) => a.id !== answer?.id)
 
   return (
-    <main className="split">
+    <main className={fresh ? 'split questions is-fresh' : 'split questions'} ref={page}>
       <div className="side">
         <h1 className={fresh ? undefined : 'visually-hidden'}>O que você quer saber sobre este código?</h1>
         <form
@@ -90,7 +94,7 @@ export function Questions() {
         </form>
 
         {fresh && (
-          <div className="others">
+          <div className="others samples">
             <h2>Experimente</h2>
             {samplesFor(repo.dono, repo.nome).map((sample) => (
               <button key={sample} type="button" onClick={() => submit(sample)}>
@@ -100,7 +104,7 @@ export function Questions() {
           </div>
         )}
 
-        <div ref={result} className="result">
+        <div className="result">
           {ask.isPending ? (
             <Searching question={ask.variables} total={commits.length} />
           ) : ask.error ? (
@@ -116,7 +120,7 @@ export function Questions() {
         </div>
 
         {!ask.isPending && continuing && (
-          <p className="note">
+          <p className="note memory">
             A IA lembra das últimas perguntas.{' '}
             <button type="button" className="link" onClick={restart}>
               Mudar de assunto
@@ -171,7 +175,7 @@ function FileFilter() {
           setText(event.target.value)
           if (files.data?.some((f) => f.caminho === event.target.value)) setFile(event.target.value)
         }}
-        placeholder="Em todos os arquivos"
+        placeholder="Filtrar arquivo"
         aria-label="Procurar só em um arquivo"
         autoComplete="off"
         spellCheck={false}
@@ -317,7 +321,7 @@ function TrunkSide() {
       <section className="picked" aria-label="Commit escolhido">
         {selected === null && !playing ? (
           <p className="picked-hint">
-            Cada anel é um commit: o centro é o primeiro e a borda é o de hoje. Clique em um anel para ver o que mudou.
+            Cada anel é um commit: o centro é o primeiro e a borda é o de hoje. Escolha um anel para ver o que mudou.
           </p>
         ) : (
           <>

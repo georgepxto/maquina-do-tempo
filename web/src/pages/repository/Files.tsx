@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../../api'
 import { Notice } from '../../components/Notice'
 import { TrunkSlot } from '../../components/Stage'
 import { formatDay, formatNumber, plural } from '../../lib/format'
+import { bringIntoView } from '../../lib/screen'
 import { corePath } from '../../lib/trunk'
 import type { RepoFile } from '../../types'
 import { useRepository } from './Repository'
@@ -57,7 +58,11 @@ function Cores({ files }: { files: RepoFile[] }) {
     return [0, 1].map((odd) => corePath(trunk, all.filter((k) => k % 2 === odd), CORE))
   }, [commits, trunk])
 
-  const choose = (path: string) => setParams({ arquivo: path }, { replace: true })
+  const detail = useRef<HTMLDivElement>(null)
+  const choose = (path: string) => {
+    setParams({ arquivo: path }, { replace: true })
+    bringIntoView(detail.current)
+  }
   const first = commits[lit[0]!]!
   const latest = commits[lit.at(-1)!]!
 
@@ -108,7 +113,7 @@ function Cores({ files }: { files: RepoFile[] }) {
           ))}
         </ul>
       </div>
-      <div className="core-detail">
+      <div className="core-detail" ref={detail}>
         <TrunkSlot repoId={repo.id} className="core-slot" scene={{ trunk, view: 'core', lit }} />
         <h2>{selected.caminho}</h2>
         <p className="lead">

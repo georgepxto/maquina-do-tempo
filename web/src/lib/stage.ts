@@ -40,6 +40,7 @@ interface Box {
 
 interface Actor {
   el: HTMLElement | null
+  hidden: boolean
   scene: Scene
   shapes: Shapes
   alpha: number
@@ -366,6 +367,7 @@ export class Stage {
       const previous = actor
       actor = {
         el: previous?.el ?? null,
+        hidden: false,
         scene,
         shapes: new Shapes(scene.trunk),
         alpha: previous?.alpha ?? 0,
@@ -511,7 +513,13 @@ export class Stage {
 
   private aim(actor: Actor, time: number) {
     const to = this.cameraFor(actor)
-    if (!to) return
+    actor.hidden = to === null
+    if (!to) {
+      // A página não mostra o tronco neste tamanho de tela.
+      actor.camera = null
+      actor.flight = null
+      return
+    }
     if (actor.scene.view === 'ring') this.shoot(actor, to)
     if (time && actor.camera) {
       actor.flight = { from: { ...actor.camera }, to, spent: 0, time, progress: 0 }
@@ -554,7 +562,7 @@ export class Stage {
     for (const [id, actor] of this.actors) {
       const { scene, flight, birth } = actor
       const size = scene.trunk.size
-      actor.alpha = near(actor.alpha, actor.el ? 1 : 0, 0.13)
+      actor.alpha = near(actor.alpha, actor.el && !actor.hidden ? 1 : 0, 0.13)
       if (!actor.el && actor.alpha === 0) {
         this.actors.delete(id)
         continue

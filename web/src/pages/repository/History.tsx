@@ -10,10 +10,11 @@ const simple = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p
 
 export function History() {
   const { repo, commits, trunk, search, setSearch, selected } = useRepository()
-  const { pathname } = useLocation()
+  const { pathname, state } = useLocation()
   const navigate = useNavigate()
-  const [focus, setFocus] = useState(selected)
-  const start = useRef(selected)
+  const returning = (state as { back?: boolean } | null)?.back ? selected : null
+  const [focus, setFocus] = useState(returning)
+  const start = useRef(returning)
 
   // Voltar de um commit leva de novo para a linha dele.
   useLayoutEffect(() => {

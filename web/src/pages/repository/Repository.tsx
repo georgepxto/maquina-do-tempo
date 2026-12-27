@@ -1,4 +1,5 @@
 import { useMutation, useQuery, type UseMutationResult } from '@tanstack/react-query'
+import { FileCode2, GitCommitHorizontal, MessageCircleQuestion, SquareSplitHorizontal } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router'
 import { api } from '../../api'
@@ -144,15 +145,19 @@ function Workspace({ repo, commits }: { repo: Repo; commits: Commit[] }) {
         </a>
         <nav aria-label="Telas do repositório">
           <NavLink to={base} end className={tab(base)}>
+            <MessageCircleQuestion aria-hidden="true" />
             Perguntar
           </NavLink>
           <NavLink to={`${base}/commits`} end className={tab(`${base}/commits`)}>
+            <GitCommitHorizontal aria-hidden="true" />
             Commits
           </NavLink>
           <NavLink to={`${base}/arquivos`} className={tab(`${base}/arquivos`)}>
+            <FileCode2 aria-hidden="true" />
             Arquivos
           </NavLink>
           <NavLink to={`${base}/comparar`} className={tab(`${base}/comparar`)}>
+            <SquareSplitHorizontal aria-hidden="true" />
             Comparar
           </NavLink>
         </nav>
