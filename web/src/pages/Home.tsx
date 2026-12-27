@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api } from '../api'
 import { Notice } from '../components/Notice'
-import { TrunkSlot } from '../components/Stage'
+import { TrunkSlot, useStage } from '../components/Stage'
 import { TopBar } from '../components/TopBar'
 import { formatDay, isBusy, isReading, plural, readingText } from '../lib/format'
 import { trunkOf } from '../lib/trunk'
@@ -74,9 +74,16 @@ export function Home() {
 
 function Tree({ repo, commits }: { repo: Repo; commits: Commit[] | undefined }) {
   const client = useQueryClient()
+  const stage = useStage()
+  const warm = () => stage.warm(repo.id)
   return (
     <li>
-      <Link to={`/repositorios/${repo.id}`} onClick={() => client.setQueryData(['repo', repo.id], repo)}>
+      <Link
+        to={`/repositorios/${repo.id}`}
+        onPointerEnter={warm}
+        onFocus={warm}
+        onClick={() => client.setQueryData(['repo', repo.id], repo)}
+      >
         <TrunkSlot
           repoId={repo.id}
           className="tree"

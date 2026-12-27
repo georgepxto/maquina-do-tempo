@@ -8,6 +8,7 @@ import { Notice } from '../../components/Notice'
 import { TrunkSlot } from '../../components/Stage'
 import { isQuoted } from '../../lib/diff'
 import { formatDay, formatNumber, formatTime, plural, shortHash } from '../../lib/format'
+import { prefersStillness } from '../../lib/motion'
 import type { Change, CommitDetail, Evidence } from '../../types'
 import { useRepository } from './Repository'
 
@@ -24,6 +25,7 @@ const ORIGINS: Record<string, string> = {
   comparar: 'Voltar à comparação',
 }
 const FIRST_FILES = 8
+const LANDING = 620
 
 interface Origin {
   from?: string
@@ -43,6 +45,13 @@ export function Commit() {
     const hashes = new Set(answer?.evidencias.map((e) => e.hash))
     return [...hashes].map((value) => commits.findIndex((commit) => commit.hash === value)).filter((k) => k >= 0)
   }, [answer, commits])
+
+  // O código entra quando a câmera já está chegando: montar tudo no meio do voo o faria engasgar.
+  const [landed, setLanded] = useState(prefersStillness)
+  useEffect(() => {
+    const timer = setTimeout(() => setLanded(true), LANDING)
+    return () => clearTimeout(timer)
+  }, [])
 
   useEffect(() => setSelected(ring < 0 ? null : ring), [ring, setSelected])
 
@@ -117,13 +126,21 @@ export function Commit() {
             )}
           </p>
         )}
-        <Detail repoId={repo.id} hash={commit.hash} quotes={quotes} path={state?.path ?? null} />
+        <Detail repoId={repo.id} hash={commit.hash} quotes={quotes} path={state?.path ?? null} landed={landed} />
       </article>
     </main>
   )
 }
 
-function Detail({ repoId, hash, quotes, path }: { repoId: number; hash: string; quotes: Evidence[]; path: string | null }) {
+interface DetailProps {
+  repoId: number
+  hash: string
+  quotes: Evidence[]
+  path: string | null
+  landed: boolean
+}
+
+function Detail({ repoId, hash, quotes, path, landed }: DetailProps) {
   const { data, error } = useQuery({
     queryKey: ['commit', repoId, hash],
     queryFn: () => api.commit(repoId, hash),
@@ -131,7 +148,7 @@ function Detail({ repoId, hash, quotes, path }: { repoId: number; hash: string; 
     staleTime: Infinity,
   })
   if (error) return <Notice title="O conteúdo deste commit não abriu">{error.message}</Notice>
-  if (!data || data.hash !== hash) return <div className="loading" aria-busy="true" aria-label="Carregando" />
+  if (!data || data.hash !== hash || !landed) return <div className="loading" aria-busy="true" aria-label="Carregando" />
   return <Changes commit={data} quotes={quotes} path={path} />
 }
 

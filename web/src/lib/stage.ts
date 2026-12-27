@@ -56,20 +56,36 @@ interface Actor {
 }
 
 const ORANGE = [255, 138, 60] as const
-const LIGHT = [255, 238, 210] as const
 const SWEEP_TIME = 1900
 const OVERSCAN = 0.4
+/** Até aqui a imagem pronta pode esticar durante um voo. Depois, sobram poucos anéis na tela. */
+const STRETCH = 4
+/** Com poucos anéis, desenhar um por um é barato e fica nítido. */
+const FEW_RINGS = 24
 
 const smooth = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 
-function outline(path: Path2D, radii: ArrayLike<number>) {
-  const x = (j: number) => COS[j % SIDES]! * radii[j % SIDES]!
-  const y = (j: number) => SIN[j % SIDES]! * radii[j % SIDES]!
-  path.moveTo((x(0) + x(1)) / 2, (y(0) + y(1)) / 2)
-  for (let j = 1; j <= SIDES; j++) {
+/** Curva fechada, ou só o trecho entre os lados `from` e `to` quando o resto está fora da tela. */
+function outline(path: Path2D, radii: ArrayLike<number>, from = 0, to = SIDES) {
+  const x = (j: number) => COS[(j + SIDES) % SIDES]! * radii[(j + SIDES) % SIDES]!
+  const y = (j: number) => SIN[(j + SIDES) % SIDES]! * radii[(j + SIDES) % SIDES]!
+  path.moveTo((x(from) + x(from + 1)) / 2, (y(from) + y(from + 1)) / 2)
+  for (let j = from + 1; j <= to; j++) {
     path.quadraticCurveTo(x(j), y(j), (x(j) + x(j + 1)) / 2, (y(j) + y(j + 1)) / 2)
   }
-  path.closePath()
+  if (to - from === SIDES) path.closePath()
+}
+
+interface Sprite {
+  canvas: HTMLCanvasElement
+  /** Raio do tronco na imagem, em pixels da tela. */
+  radius: number
+}
+
+interface View {
+  x: number
+  y: number
+  radius: number
 }
 
 /** Os contornos de um tronco, calculados só quando aparecem. */
@@ -77,9 +93,38 @@ class Shapes {
   private readonly edges = new Map<number, Float32Array>()
   private readonly paths = new Map<string, Path2D>()
 
+  private sprites: Sprite[] = []
+
   constructor(readonly trunk: Trunk) {}
 
-  private edge(radius: number) {
+  /**
+   * A madeira inteira, desenhada uma vez para este tamanho. Em movimento, serve uma imagem
+   * parecida que já exista: criar outra custaria um engasgo bem no meio da animação.
+   */
+  sprite(radius: number, exact: boolean) {
+    let sprite = this.sprites.find((item) => item.radius === radius)
+    if (!exact) sprite ??= this.sprites.find((item) => item.radius > radius * 0.7 && item.radius < radius * 2.6)
+    if (!sprite) {
+      const half = Math.ceil(radius * 1.2)
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = half * 2
+      const ctx = canvas.getContext('2d')!
+      ctx.setTransform(radius, 0, 0, radius, half, half)
+      drawWood(ctx, this, radius)
+      sprite = { canvas, radius }
+      this.sprites = [sprite, ...this.sprites].slice(0, 2)
+    }
+    return sprite
+  }
+
+  /** Contorno em um raio qualquer, para o que muda a cada quadro. */
+  ringAt(radius: number) {
+    const path = new Path2D()
+    outline(path, Float32Array.from(COS, (_, j) => this.trunk.bend((j / SIDES) * TURN, radius)))
+    return path
+  }
+
+  edge(radius: number) {
     let edge = this.edges.get(radius)
     if (!edge) {
       edge = Float32Array.from(COS, (_, j) => this.trunk.bend((j / SIDES) * TURN, radius))
@@ -120,12 +165,111 @@ class Shapes {
     })
   }
 
-  grain(ring: number, at: number) {
+  /** Os veios de um anel largo, todos em um caminho só. */
+  grain(path: Path2D, ring: number, lines: number, from: number, to: number) {
     const [inner, outer] = this.trunk.rings[ring]!
     const a = this.edge(inner)
     const b = this.edge(outer)
-    return this.cached(`g${ring}-${at.toFixed(3)}`, (path) => outline(path, a.map((r, j) => r + (b[j]! - r) * at)))
+    for (let j = 1; j < lines; j++) {
+      const at = j / lines + 0.04 * Math.sin(j * 5 + ring)
+      outline(
+        path,
+        a.map((r, k) => r + (b[k]! - r) * at),
+        from,
+        to,
+      )
+    }
   }
+}
+
+interface Window {
+  /** Distâncias do centro que aparecem na tela. */
+  near: number
+  far: number
+  /** Lados do contorno que aparecem na tela. */
+  from: number
+  to: number
+}
+
+const WHOLE: Window = { near: 0, far: Infinity, from: 0, to: SIDES }
+
+/** Desenha os anéis um por um. `count` e `lit` deixam mostrar só uma parte ou acender alguns. */
+function drawWood(
+  ctx: CanvasRenderingContext2D,
+  shapes: Shapes,
+  radius: number,
+  { count = shapes.trunk.size, partial = 1, lit, dim = 0, seen = WHOLE }: {
+    count?: number
+    partial?: number
+    lit?: Float32Array
+    dim?: number
+    seen?: Window
+  } = {},
+) {
+  const { rings, colors, size, cracks } = shapes.trunk
+  const alpha = ctx.globalAlpha
+  ctx.fillStyle = '#150b07'
+  ctx.fill(shapes.disc(Math.max(0, count - 2)))
+  if (count === size && partial === 1) {
+    ctx.fillStyle = '#2c1a11'
+    ctx.fill(shapes.bark(false), 'evenodd')
+    ctx.fillStyle = '#5a3a26'
+    ctx.fill(shapes.bark(true), 'evenodd')
+  }
+
+  const part = seen.to - seen.from < SIDES
+  const borders = new Path2D()
+  const veins = new Path2D()
+  // Anéis mais finos que um pixel são desenhados juntos.
+  const step = Math.max(1, Math.ceil((1.2 * size) / radius))
+  for (let first = 0; first < count; first += step) {
+    const until = Math.min(count, first + step) - 1
+    const inner = rings[first]![0]
+    const outer = rings[until]![1]
+    if (outer * 1.16 < seen.near || inner * 0.84 > seen.far) continue
+
+    const glow = lit?.[first] ?? 0
+    const shade = 1 - dim * 0.36 * (1 - glow)
+    const base = colors[(first + until) >> 1]!
+    const channel = (i: 0 | 1 | 2) => Math.round(base[i] * shade + (ORANGE[i] - base[i] * shade) * glow)
+    ctx.globalAlpha = until === count - 1 ? alpha * partial : alpha
+    ctx.fillStyle = `rgb(${channel(0)},${channel(1)},${channel(2)})`
+    ctx.fill(shapes.band(first, until), 'evenodd')
+    if (part) outline(borders, shapes.edge(outer), seen.from, seen.to)
+    else borders.addPath(shapes.disc(until))
+
+    const thickness = (outer - inner) * radius
+    if (step === 1 && thickness > 15) {
+      shapes.grain(veins, first, Math.min(7, Math.floor(thickness / 9)), seen.from, seen.to)
+    }
+  }
+  ctx.globalAlpha = alpha
+  ctx.strokeStyle = 'rgba(12,5,2,.7)'
+  ctx.lineWidth = 1.1 / radius
+  ctx.stroke(borders)
+  ctx.strokeStyle = 'rgba(20,8,3,.18)'
+  ctx.lineWidth = 1 / radius
+  ctx.stroke(veins)
+
+  ctx.globalAlpha = alpha * 0.75
+  ctx.fillStyle = '#080302'
+  for (const crack of cracks) drawCrack(ctx, shapes.trunk, crack, rings[count - 1]![1] * 0.93)
+  ctx.globalAlpha = alpha
+}
+
+function drawCrack(ctx: CanvasRenderingContext2D, trunk: Trunk, crack: Trunk['cracks'][number], limit: number) {
+  const to = Math.min(crack.to, limit)
+  if (to <= crack.from) return
+  const points = Array.from({ length: 13 }, (_, j) => {
+    const at = crack.from + ((to - crack.from) * j) / 12
+    const angle = crack.angle + 0.05 * Math.sin(at * 16 + crack.angle) + 0.02 * Math.sin(at * 47)
+    const radius = trunk.bend(angle, at)
+    return { x: Math.cos(angle), y: Math.sin(angle), radius, half: (crack.width / 2) * Math.sin(Math.PI * (j / 12) ** 0.8) }
+  })
+  ctx.beginPath()
+  for (const p of points) ctx.lineTo(p.x * p.radius - p.y * p.half, p.y * p.radius + p.x * p.half)
+  for (const p of points.reverse()) ctx.lineTo(p.x * p.radius + p.y * p.half, p.y * p.radius - p.x * p.half)
+  ctx.fill()
 }
 
 /**
@@ -138,10 +282,12 @@ export class Stage {
   private observer: ResizeObserver | null = null
   private readonly actors = new Map<number, Actor>()
   private frame = 0
+  private last = 0
   private width = 0
   private height = 0
   private top = 0
   private scale = 1
+  private moving = false
   private veil = 0
   private veilBox: Box | null = null
 
@@ -213,6 +359,13 @@ export class Stage {
     const actor = this.actors.get(id)
     if (actor?.el === el) actor.el = null
     this.wake()
+  }
+
+  /** Prepara a imagem grande de um tronco que está para ser aberto. */
+  warm(id: number) {
+    const actor = this.actors.get(id)
+    const slot = Math.min(this.width * 0.53, Math.max(320, Math.min(760, window.innerHeight - 216)))
+    actor?.shapes.sprite(Math.round((slot / 2.4) * this.scale), false)
   }
 
   /** A página voltou ao topo: o que está na tela precisa continuar no mesmo lugar. */
@@ -315,17 +468,26 @@ export class Stage {
   }
 
   private wake() {
-    if (this.root) this.frame ||= requestAnimationFrame(this.tick)
+    if (!this.root || this.frame) return
+    this.last = performance.now()
+    this.schedule()
+  }
+
+  private schedule() {
+    this.frame = requestAnimationFrame(this.tick)
   }
 
   private readonly tick = (now: number) => {
     this.frame = 0
+    // Mesma velocidade em um monitor de 60 ou de 144 Hz.
+    const frames = Math.min(3, (now - this.last) / 16.7)
+    this.last = now
     const still = prefersStillness()
     let alive = false
     const near = (from: number, to: number, speed: number) => {
       if (still || Math.abs(to - from) < 0.004) return to
       alive = true
-      return from + (to - from) * speed
+      return from + (to - from) * (1 - (1 - speed) ** frames)
     }
 
     let ringOpen = false
@@ -380,8 +542,9 @@ export class Stage {
     }
     this.veil = near(this.veil, ringOpen ? 1 : 0, 0.18)
 
+    this.moving = alive
     this.draw(now)
-    if (alive) this.wake()
+    if (alive && !this.frame) this.schedule()
   }
 
   private draw(now = performance.now()) {
@@ -398,6 +561,7 @@ export class Stage {
 
       if (scene.view === 'compare') this.halves(ctx, actor, x)
       else this.wood(ctx, actor, now)
+      this.flat(ctx)
 
       if (scene.view === 'whole') this.marks(ctx, actor, x)
       if (scene.view === 'core') this.drill(ctx, actor, x)
@@ -411,121 +575,152 @@ export class Stage {
     ctx.globalAlpha = 1
   }
 
+  /** Volta para a medida do tronco: 1 é a borda de hoje. */
+  private zoom(ctx: CanvasRenderingContext2D, { x, y, radius }: View) {
+    const s = this.scale
+    ctx.setTransform(s * radius, 0, 0, s * radius, s * x, s * (y - this.top))
+  }
+
+  /** Tamanho da imagem pronta: o de um lugar onde o tronco para, nunca o do meio do voo. */
+  private spriteRadius({ camera, flight, scene }: Actor) {
+    const stops = flight ? [flight.from.radius, flight.to.radius] : [camera!.radius]
+    const resting = stops.filter((radius) => radius < 1200)
+    return resting.length ? Math.max(1, Math.round(Math.max(...resting) * this.scale)) : scene.view === 'ring' ? null : 1200
+  }
+
+  /** Cola a imagem da madeira, cortada no raio `edge` quando o tronco ainda não está inteiro. */
+  private stamp(ctx: CanvasRenderingContext2D, actor: Actor, view: View, size: number, edge = Infinity) {
+    const { canvas, radius } = actor.shapes.sprite(size, !this.moving)
+    ctx.save()
+    if (edge < 1) {
+      this.zoom(ctx, view)
+      ctx.clip(actor.shapes.ringAt(edge))
+    }
+    const s = this.scale
+    const ratio = (view.radius * s) / radius
+    let left = view.x * s
+    let top = (view.y - this.top) * s
+    // Parado, cada pixel da imagem cai em um pixel da tela.
+    if (Math.abs(ratio - 1) < 0.002) {
+      left = Math.round(left)
+      top = Math.round(top)
+      ctx.setTransform(1, 0, 0, 1, left, top)
+    } else {
+      ctx.setTransform(ratio, 0, 0, ratio, left, top)
+    }
+    ctx.drawImage(canvas, -canvas.width / 2, -canvas.height / 2)
+    ctx.restore()
+  }
+
   private halves(ctx: CanvasRenderingContext2D, actor: Actor, x: number) {
-    const { camera, scene, alpha } = actor
+    const { scene, shapes, alpha } = actor
+    const { rings, size } = scene.trunk
+    const { y, radius } = actor.camera!
+    const view = { x, y, radius }
     const since = scene.since ?? 0
-    const until = scene.until ?? scene.trunk.size - 1
-    for (const left of [true, false]) {
+    const until = scene.until ?? size - 1
+    const edge = (ring: number) => (ring === size - 1 ? Infinity : rings[ring]![1])
+    const sprite = this.spriteRadius(actor)!
+    const half = (left: boolean) => {
       ctx.save()
       ctx.beginPath()
       if (left) ctx.rect(0, this.top, x - 1.5, this.height)
       else ctx.rect(x + 1.5, this.top, this.width, this.height)
       ctx.clip()
-      if (left) {
-        ctx.translate(x, camera!.y)
-        ctx.scale(camera!.radius, camera!.radius)
-        ctx.strokeStyle = `rgba(214,190,160,${0.45 * alpha})`
-        ctx.lineWidth = 1.2 / camera!.radius
-        ctx.setLineDash([5 / camera!.radius, 7 / camera!.radius])
-        ctx.stroke(actor.shapes.disc(until))
-        ctx.setLineDash([])
-      }
-      this.wood(ctx, actor, 0, (left ? since : until) + 1, left)
-      ctx.restore()
+      ctx.globalAlpha = alpha
     }
+
+    half(true)
+    this.stamp(ctx, actor, view, sprite, edge(since))
+    this.zoom(ctx, view)
+    ctx.strokeStyle = 'rgba(214,190,160,.45)'
+    ctx.lineWidth = 1.2 / radius
+    ctx.setLineDash([5 / radius, 7 / radius])
+    ctx.stroke(shapes.disc(until))
+    ctx.restore()
+
+    half(false)
+    this.stamp(ctx, actor, view, sprite, edge(until))
+    this.zoom(ctx, view)
+    ctx.globalAlpha = alpha * 0.62 * actor.dim
+    ctx.fillStyle = '#000'
+    ctx.fill(shapes.disc(since))
+    ctx.restore()
   }
 
-  private wood(ctx: CanvasRenderingContext2D, actor: Actor, now: number, only?: number, plain = false) {
+  private wood(ctx: CanvasRenderingContext2D, actor: Actor, now: number) {
     const { scene, shapes, camera, alpha } = actor
-    const { rings, colors, size } = scene.trunk
-    const shown = Math.min(size, only ?? actor.shown)
+    const { rings, size } = scene.trunk
+    const shown = Math.min(size, actor.shown)
     const count = Math.ceil(shown)
     if (count < 1) return
-    const comparing = scene.view === 'compare'
+    const whole = shown >= size
+    const partial = Math.min(1, shown - count + 1)
     const last = rings[count - 1]!
-    const edge = last[0] + (last[1] - last[0]) * Math.min(1, shown - count + 1)
+    const edge = last[0] + (last[1] - last[0]) * partial
     const radius = camera!.radius * Math.max(0.03, edge) ** (-0.62 * actor.zoom)
-    const x = camera!.x - radius * camera!.focal
-    const y = camera!.y
-    const px = 1 / radius
-    const dim = plain ? 0 : actor.dim
-    const ghost = 0.16 * (1 - actor.zoom)
-    const sweep =
-      actor.sweep === null || prefersStillness() ? null : 1.08 - 1.25 * smooth(((now - actor.sweep) % SWEEP_TIME) / SWEEP_TIME)
+    const view = { x: camera!.x - radius * camera!.focal, y: camera!.y, radius }
 
-    // Só os anéis que cabem na tela, e juntos quando ficam mais finos que um pixel.
-    const nearest = Math.hypot(Math.max(0, -x, x - this.width), Math.max(0, this.top - y, y - this.top - this.height))
-    const farthest = Math.hypot(Math.max(x, this.width - x), Math.max(y - this.top, this.top + this.height - y))
-    const step = Math.max(1, Math.ceil((1.2 * size) / radius))
-
-    const s = this.scale
-    ctx.setTransform(s * radius, 0, 0, s * radius, s * x, s * (y - this.top))
+    ctx.save()
     ctx.globalAlpha = alpha
-    ctx.fillStyle = '#150b07'
-    ctx.fill(shapes.disc(Math.max(0, count - 2)))
-    if (only === undefined ? actor.shown >= size : count === size) {
-      ctx.fillStyle = '#2c1a11'
-      ctx.fill(shapes.bark(false), 'evenodd')
-      ctx.fillStyle = '#5a3a26'
-      ctx.fill(shapes.bark(true), 'evenodd')
-    }
-
-    const end = only === undefined && ghost > 0.01 && scene.view === 'whole' && !actor.birth ? size : count
-    for (let first = 0; first < end; first += step) {
-      const until = Math.min(end, first + step) - 1
-      const inner = rings[first]![0]
-      const outer = rings[until]![1]
-      if (outer * 1.16 * radius < nearest || inner * 0.84 * radius > farthest) continue
-
-      let lit = 0
-      if (!plain) for (let k = first; k <= until; k++) lit = Math.max(lit, actor.lit[k]!)
-      const shade = 1 - dim * (comparing ? 0.62 : 0.36) * (1 - lit)
-      const glow = sweep === null ? 0 : Math.exp(-((((inner + outer) / 2 - sweep) / 0.06) ** 2)) * 0.85
-      const base = colors[(first + until) >> 1]!
-      const channel = (i: 0 | 1 | 2) => {
-        let value = base[i] * shade
-        if (comparing) value *= 1 + 0.18 * lit
-        else value += (ORANGE[i] - value) * lit
-        return Math.min(255, Math.round(value + (LIGHT[i] - value) * glow))
+    const sprite = this.spriteRadius(actor)
+    const stretched = sprite === null || radius * this.scale > sprite * STRETCH
+    if (stretched || (!whole && count <= FEW_RINGS && actor.zoom > 0.5)) {
+      this.zoom(ctx, view)
+      drawWood(ctx, shapes, radius, { count, partial, lit: actor.lit, dim: actor.dim, seen: this.seen(view) })
+    } else {
+      // Anéis mais novos que a data escolhida viram um rastro.
+      const ghost = scene.view === 'whole' && !whole && !actor.birth ? 0.16 * (1 - actor.zoom) : 0
+      if (ghost > 0.01) {
+        ctx.globalAlpha = alpha * ghost
+        this.stamp(ctx, actor, view, sprite)
+        ctx.globalAlpha = alpha
       }
-      ctx.globalAlpha = alpha * Math.max(end === size ? ghost : 0, Math.min(1, Math.max(0, shown - first)))
-      ctx.fillStyle = `rgb(${channel(0)},${channel(1)},${channel(2)})`
-      ctx.fill(shapes.band(first, until), 'evenodd')
-      ctx.strokeStyle = 'rgba(12,5,2,.7)'
-      ctx.lineWidth = 1.1 * px
-      ctx.stroke(shapes.disc(until))
-
-      const thickness = (outer - inner) * radius
-      if (step === 1 && thickness > 15) {
-        const lines = Math.min(9, Math.floor(thickness / 9))
-        ctx.lineWidth = px
-        for (let j = 1; j < lines; j++) {
-          const at = j / lines + 0.04 * Math.sin(j * 5 + first)
-          ctx.strokeStyle = `rgba(20,8,3,${0.1 + 0.16 * at})`
-          ctx.stroke(shapes.grain(first, at))
-        }
+      this.stamp(ctx, actor, view, sprite, whole ? Infinity : edge)
+      this.zoom(ctx, view)
+      if (actor.dim > 0.01) {
+        ctx.globalAlpha = alpha * 0.36 * actor.dim
+        ctx.fillStyle = '#000'
+        ctx.fill(shapes.disc(count - 1))
       }
+      ctx.fillStyle = '#ff8a3c'
+      actor.lit.forEach((lit, k) => {
+        if (lit < 0.02 || k >= count) return
+        ctx.globalAlpha = alpha * lit
+        ctx.fill(shapes.band(k, k), 'evenodd')
+      })
     }
-
-    ctx.globalAlpha = alpha * 0.75
-    ctx.fillStyle = '#080302'
-    for (const crack of scene.trunk.cracks) this.crack(ctx, scene.trunk, crack, edge * 0.93)
-    this.flat(ctx)
+    if (actor.sweep !== null && !prefersStillness()) this.light(ctx, actor, view, now)
+    ctx.restore()
   }
 
-  private crack(ctx: CanvasRenderingContext2D, trunk: Trunk, crack: Trunk['cracks'][number], limit: number) {
-    const to = Math.min(crack.to, limit)
-    if (to <= crack.from) return
-    const points = Array.from({ length: 13 }, (_, j) => {
-      const at = crack.from + ((to - crack.from) * j) / 12
-      const angle = crack.angle + 0.05 * Math.sin(at * 16 + crack.angle) + 0.02 * Math.sin(at * 47)
-      const radius = trunk.bend(angle, at)
-      return { x: Math.cos(angle), y: Math.sin(angle), radius, half: (crack.width / 2) * Math.sin(Math.PI * (j / 12) ** 0.8) }
-    })
-    ctx.beginPath()
-    for (const p of points) ctx.lineTo(p.x * p.radius - p.y * p.half, p.y * p.radius + p.x * p.half)
-    for (const p of points.reverse()) ctx.lineTo(p.x * p.radius + p.y * p.half, p.y * p.radius - p.x * p.half)
-    ctx.fill()
+  /** A luz da busca: faixas de claridade pintadas só por cima da madeira. */
+  private light(ctx: CanvasRenderingContext2D, actor: Actor, view: View, now: number) {
+    const at = 1.08 - 1.25 * smooth(((now - actor.sweep!) % SWEEP_TIME) / SWEEP_TIME)
+    if (at <= 0.02) return
+    this.zoom(ctx, view)
+    const path = actor.shapes.ringAt(at)
+    ctx.globalCompositeOperation = 'source-atop'
+    ctx.strokeStyle = '#ffeed2'
+    for (const [width, strength] of [[0.2, 0.12], [0.14, 0.16], [0.09, 0.22], [0.05, 0.28], [0.02, 0.3]] as const) {
+      ctx.globalAlpha = actor.alpha * strength
+      ctx.lineWidth = width
+      ctx.stroke(path)
+    }
+  }
+
+  /** O pedaço do tronco que cabe na tela, para não desenhar o resto. */
+  private seen({ x, y, radius }: View): Window {
+    const left = -x
+    const right = this.width - x
+    const above = this.top - y
+    const below = this.top + this.height - y
+    const near = Math.hypot(Math.max(0, left, -right), Math.max(0, above, -below)) / radius
+    const far = Math.hypot(Math.max(-left, right), Math.max(-above, below)) / radius
+    if (left <= 0) return { near, far, from: 0, to: SIDES }
+    // Centro à esquerda da tela: só os lados virados para ela aparecem.
+    const side = (dy: number) => (Math.atan2(dy, left) / TURN) * SIDES
+    return { near, far, from: Math.floor(side(above)) - 2, to: Math.ceil(side(below)) + 2 }
   }
 
   private marks(ctx: CanvasRenderingContext2D, actor: Actor, x: number) {

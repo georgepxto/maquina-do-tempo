@@ -3,7 +3,7 @@ import { isQuoted, parseDiff } from '../lib/diff'
 import { formatNumber } from '../lib/format'
 import type { Change } from '../types'
 
-const LIMIT = 300
+const LIMIT = 80
 
 export function DiffView({ change, quotes }: { change: Change; quotes: string[] }) {
   const [all, setAll] = useState(false)
