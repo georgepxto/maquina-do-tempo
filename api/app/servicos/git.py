@@ -8,12 +8,14 @@ import os
 import re
 import subprocess
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
+LEITURAS_AO_MESMO_TEMPO = 8
 LIMITE_COMMITS = 500
 LIMITE_BYTES = 200 * 1024 * 1024
 LIMITE_DIFF = 100_000  # caracteres por arquivo em cada commit
@@ -161,7 +163,6 @@ def ler_commits(pasta: Path) -> list[Commit]:
     campos = saida.removesuffix("\0").split("\0")
 
     commits: list[Commit] = []
-    linhas = 0
     for i in range(0, quantidade * 6, 6):
         hash_, autor, data, pais, titulo, corpo = campos[i : i + 6]
         commit = Commit(
@@ -172,16 +173,24 @@ def ler_commits(pasta: Path) -> list[Commit]:
             corpo=corpo.strip(),
             merge=len(pais.split()) > 1,
         )
-        # O diff de um merge repetiria os commits que ele junta.
-        if not commit.merge:
-            commit.mudancas = _ler_mudancas(pasta, hash_)
+        commits.append(commit)
+
+    # Cada commit precisa de duas chamadas ao Git, e quase todo o tempo é espera por elas.
+    # O diff de um merge repetiria os commits que ele junta.
+    comuns = [c for c in commits if not c.merge]
+    with ThreadPoolExecutor(LEITURAS_AO_MESMO_TEMPO) as leitores:
+        lidas = leitores.map(lambda c: _ler_mudancas(pasta, c.hash), comuns)
+        for commit, mudancas in zip(comuns, lidas, strict=True):
+            commit.mudancas = mudancas
+
+    linhas = 0
+    for commit in commits:
         # Soma do que entrou menos o que saiu. É aproximado se um merge teve
         # conflitos resolvidos à mão.
         linhas += sum(
             m.adicionadas - m.removidas for m in commit.mudancas if not _fora_da_contagem(m)
         )
         commit.total_linhas = max(linhas, 0)
-        commits.append(commit)
     return commits
 
 
