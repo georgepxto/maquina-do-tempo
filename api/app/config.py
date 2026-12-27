@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from psycopg.conninfo import make_conninfo
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -22,6 +23,10 @@ class Config(BaseSettings):
     ollama_port: int = 11435
     modelo_embeddings: str = "bge-m3"
     modelo_llm: str = "qwen3:8b"
+
+    chave_api: str = ""
+    perguntas_por_visitante: int = Field(default=15, ge=1)
+    perguntas_por_dia: int = Field(default=200, ge=1)
 
     @property
     def ollama_url(self) -> str:

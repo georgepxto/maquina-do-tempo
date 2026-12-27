@@ -11,6 +11,7 @@ from psycopg import Connection
 
 from app.banco import pool
 from app.modelos import RepositorioEntrada, RepositorioSaida, separar_endereco
+from app.seguranca import Protegida
 from app.servicos import importacao
 
 router = APIRouter(prefix="/repositorios", tags=["repositórios"])
@@ -42,6 +43,7 @@ def obter(conexao: Connection, repositorio_id: int) -> RepositorioSaida:
 @router.post(
     "",
     status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Protegida],
     responses={409: {"description": "Repositório já importado ou em andamento"}},
 )
 def importar(entrada: RepositorioEntrada, tarefas: BackgroundTasks) -> RepositorioSaida:
@@ -84,7 +86,12 @@ def buscar(repositorio_id: IdRepositorio) -> RepositorioSaida:
         return obter(conexao, repositorio_id)
 
 
-@router.delete("/{repositorio_id}", status_code=status.HTTP_204_NO_CONTENT, responses=NAO_ENCONTRADO)
+@router.delete(
+    "/{repositorio_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Protegida],
+    responses=NAO_ENCONTRADO,
+)
 def apagar(repositorio_id: IdRepositorio) -> None:
     with pool.connection() as conexao:
         apagados = conexao.execute(

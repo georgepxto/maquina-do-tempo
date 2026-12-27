@@ -1,7 +1,7 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
   server: {
     host: '127.0.0.1',
@@ -11,7 +11,8 @@ export default defineConfig({
       '/api': {
         target: 'http://127.0.0.1:8000',
         rewrite: (path) => path.replace(/^\/api/, ''),
+        headers: { 'X-API-Key': loadEnv(mode, '..', 'CHAVE_').CHAVE_API ?? '' },
       },
     },
   },
-})
+}))

@@ -10,6 +10,7 @@ from psycopg import OperationalError
 from app.banco import aplicar_migracoes, pool
 from app.rotas import busca, commits, perguntas, repositorios
 from app.servicos.importacao import marcar_interrompidas
+from app.servicos.limites import LimiteAtingido
 from app.servicos.ollama import ErroIA
 
 
@@ -26,7 +27,7 @@ async def ciclo_de_vida(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title="Máquina do Tempo do Código",
     description="Importa o histórico de um repositório e responde por que o código mudou.",
-    version="0.6.0",
+    version="0.7.0",
     lifespan=ciclo_de_vida,
 )
 
@@ -44,6 +45,11 @@ def banco_fora_do_ar(_: Request, __: OperationalError) -> JSONResponse:
 @app.exception_handler(ErroIA)
 def ia_fora_do_ar(_: Request, erro: ErroIA) -> JSONResponse:
     return JSONResponse({"detail": str(erro)}, status_code=503)
+
+
+@app.exception_handler(LimiteAtingido)
+def limite_atingido(_: Request, erro: LimiteAtingido) -> JSONResponse:
+    return JSONResponse({"detail": str(erro)}, status_code=429)
 
 
 @app.get("/saude", tags=["sistema"])

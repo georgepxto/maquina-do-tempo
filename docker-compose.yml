@@ -43,6 +43,49 @@ services:
               count: 1
               capabilities: [gpu]
 
+  # Baixa os modelos que faltarem e termina.
+  modelos:
+    image: ollama/ollama:latest
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["sh", "-c", "ollama pull ${MODELO_EMBEDDINGS:-bge-m3} && ollama pull ${MODELO_LLM:-qwen3:8b}"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      # Dentro do Docker, um container acha o outro pelo nome do serviço.
+      POSTGRES_HOST: banco
+      POSTGRES_PORT: 5432
+      OLLAMA_HOST: ollama
+      OLLAMA_PORT: 11434
+      MODELO_EMBEDDINGS: ${MODELO_EMBEDDINGS:-bge-m3}
+      MODELO_LLM: ${MODELO_LLM:-qwen3:8b}
+      CHAVE_API: ${CHAVE_API:?defina CHAVE_API no arquivo .env}
+      PERGUNTAS_POR_VISITANTE: ${PERGUNTAS_POR_VISITANTE:-15}
+      PERGUNTAS_POR_DIA: ${PERGUNTAS_POR_DIA:-200}
+    depends_on:
+      banco:
+        condition: service_healthy
+      modelos:
+        condition: service_completed_successfully
+
+  # A única porta de entrada: entrega a tela e repassa /api para a API.
+  web:
+    build: ./web
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
 volumes:
   dados_do_banco:
   modelos:

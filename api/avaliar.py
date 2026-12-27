@@ -18,6 +18,8 @@ from pathlib import Path
 
 import httpx
 
+from app.config import config
+
 PERGUNTAS = Path(__file__).resolve().parents[1] / "avaliacao" / "perguntas.json"
 
 
@@ -28,7 +30,10 @@ def main() -> int:
         print(__doc__)
         return 2
 
-    with httpx.Client(base_url="http://127.0.0.1:8000", timeout=600, trust_env=False) as api:
+    cabecalho = {"X-API-Key": config.chave_api}
+    with httpx.Client(
+        base_url="http://127.0.0.1:8000", headers=cabecalho, timeout=600, trust_env=False
+    ) as api:
         try:
             repositorios = api.get("/repositorios").raise_for_status().json()
         except httpx.HTTPError:

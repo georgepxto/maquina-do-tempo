@@ -4,6 +4,9 @@ cd /d "%~dp0"
 
 if not exist ".env" copy ".env.example" ".env" >nul
 
+rem Cria a chave da API na primeira vez. Ela fica so no .env, fora do Git.
+findstr /r "^CHAVE_API=." ".env" >nul || powershell -NoProfile -Command "$b = New-Object byte[] 24; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); Add-Content -Encoding ascii .env ('CHAVE_API=' + [BitConverter]::ToString($b).Replace('-', '').ToLower())"
+
 where npm >nul 2>nul
 if errorlevel 1 (
     echo O Node.js nao foi encontrado. Instale em https://nodejs.org e tente de novo.
@@ -19,7 +22,7 @@ if errorlevel 1 (
 )
 
 echo Subindo o banco e o Ollama. Na primeira vez, sao alguns GB de download e demora...
-docker compose up -d --wait
+docker compose up -d --wait banco ollama
 if errorlevel 1 (
     echo.
     echo O banco ou o Ollama nao subiu. Veja o erro acima.
@@ -66,7 +69,7 @@ start "Maquina do Tempo - API" cmd /k ".venv\Scripts\python.exe -m fastapi dev a
 
 cd ..\web
 echo Conferindo as dependencias da tela...
-call npm install --no-audit --no-fund --loglevel=error
+call npm ci --no-audit --no-fund --loglevel=error
 if errorlevel 1 (
     echo.
     echo A instalacao da tela falhou. Veja o erro acima.

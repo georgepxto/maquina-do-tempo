@@ -6,6 +6,8 @@ from psycopg.types.json import Jsonb
 from app.banco import pool
 from app.modelos import Evidencia, PerguntaEntrada, PerguntaSaida, Status
 from app.rotas.repositorios import NAO_ENCONTRADO, IdRepositorio, obter
+from app.seguranca import Visitante
+from app.servicos.limites import contar_pergunta
 from app.servicos.perguntas import responder
 
 router = APIRouter(
@@ -17,13 +19,19 @@ router = APIRouter(
     "",
     responses={
         409: {"description": "A importação ainda não terminou"},
+        429: {"description": "Limite de perguntas do dia"},
         503: {"description": "IA ou banco fora do ar"},
     },
 )
-def perguntar(repositorio_id: IdRepositorio, entrada: PerguntaEntrada) -> PerguntaSaida:
+def perguntar(
+    repositorio_id: IdRepositorio, entrada: PerguntaEntrada, visitante: Visitante
+) -> PerguntaSaida:
     with pool.connection() as conexao:
         if obter(conexao, repositorio_id).status != Status.pronto:
             raise HTTPException(status.HTTP_409_CONFLICT, "Este repositório ainda não está pronto")
+
+    if visitante is not None:
+        contar_pergunta(visitante)
 
     # Sem segurar uma conexão do banco enquanto a LLM escreve.
     resultado = responder(repositorio_id, entrada.texto, entrada.arquivo, entrada.ate)

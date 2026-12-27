@@ -7,13 +7,18 @@ from fastapi import APIRouter, Query
 from app.banco import pool
 from app.modelos import TrechoEncontrado
 from app.rotas.repositorios import NAO_ENCONTRADO, IdRepositorio, obter
+from app.seguranca import Protegida
 from app.servicos import busca, embeddings
 from app.servicos.busca import Modo
 
 router = APIRouter(prefix="/repositorios/{repositorio_id}", tags=["busca"], responses=NAO_ENCONTRADO)
 
 
-@router.get("/busca", responses={503: {"description": "IA ou banco fora do ar"}})
+@router.get(
+    "/busca",
+    dependencies=[Protegida],
+    responses={503: {"description": "IA ou banco fora do ar"}},
+)
 def buscar_trechos(
     repositorio_id: IdRepositorio,
     texto: Annotated[str, Query(min_length=2, max_length=500, examples=["economizar memória"])],

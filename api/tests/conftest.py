@@ -10,10 +10,12 @@ from pathlib import Path
 import pytest
 
 BANCO_DE_TESTE = "maquina_do_tempo_teste"
+CHAVE = "chave-de-teste"
 
 # Antes de qualquer teste importar a configuração: ela é lida uma vez só, e nenhum
 # teste pode enxergar o banco de verdade.
 os.environ["POSTGRES_DB"] = BANCO_DE_TESTE
+os.environ["CHAVE_API"] = CHAVE
 if not (Path(__file__).parents[2] / ".env").exists():
     os.environ.setdefault("POSTGRES_USER", "teste")
     os.environ.setdefault("POSTGRES_PASSWORD", "teste")
@@ -63,6 +65,8 @@ def aplicacao():
             conexao.execute(f"DROP DATABASE IF EXISTS {BANCO_DE_TESTE} WITH (FORCE)")
             conexao.execute(f"CREATE DATABASE {BANCO_DE_TESTE}")
     except psycopg.OperationalError:
+        if os.environ.get("EXIGIR_BANCO"):
+            raise
         pytest.skip("Banco desligado")
     with psycopg.connect(config.conexao) as conexao:
         conexao.execute((RAIZ / "db" / "schema.sql").read_text(encoding="utf-8"))  # as migrações rodam com a API
@@ -71,7 +75,7 @@ def aplicacao():
 
     from app.main import app
 
-    with TestClient(app) as cliente:
+    with TestClient(app, headers={"X-API-Key": CHAVE}) as cliente:
         yield cliente
 
 
@@ -81,7 +85,7 @@ def api(aplicacao):
     from app.banco import pool
 
     with pool.connection() as conexao:
-        conexao.execute("TRUNCATE repositorios RESTART IDENTITY CASCADE")
+        conexao.execute("TRUNCATE repositorios, uso RESTART IDENTITY CASCADE")
     return aplicacao
 
 

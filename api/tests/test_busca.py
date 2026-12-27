@@ -76,7 +76,8 @@ def test_termos_sem_acento_e_sem_palavras_comuns():
 
 def test_migracoes_rodam_uma_vez_so(api):
     from app.banco import aplicar_migracoes, pool
+    from app.config import RAIZ
 
     aplicar_migracoes()
     with pool.connection() as conexao:
-        assert conexao.execute("SELECT count(*) AS n FROM migracoes").fetchone()["n"] == 1
+        assert conexao.execute("SELECT count(*) AS n FROM migracoes").fetchone()["n"] == len(list((RAIZ / "db" / "migracoes").glob("*.sql")))
