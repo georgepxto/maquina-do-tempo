@@ -13,6 +13,8 @@ Uma resposta só é certa se citar o commit esperado, tiver a situação esperad
 
 ## Resultados (27/12/2026, `qwen3:8b` e `bge-m3`)
 
+Estes números são de antes das perguntas gerais (commit `51158a7`). A versão atual ainda não foi medida com este conjunto.
+
 | Versão | Certas (de 10) | Motivos inventados (de 3) |
 |---|---|---|
 | Só busca por sentido, uma chamada à LLM | 5 | 3 |
