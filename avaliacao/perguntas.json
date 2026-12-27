@@ -79,7 +79,8 @@
         "registrado",
         "pista"
       ],
-      "resposta_contem": "API|direta"
+      "resposta_contem": "pr[óo]pri",
+      "resposta_proibe": "dlltool|2\\.6\\.4"
     },
     {
       "id": "8",
@@ -187,6 +188,665 @@
         "nao_encontrado"
       ],
       "resposta_contem": "."
+    }
+  ],
+  "gerais": [
+    {
+      "id": "p1",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "quando mudou para astro? ou sempre foi astro?",
+      "commits": [
+        "9018c9d"
+      ],
+      "situacoes": [
+        "respondido"
+      ],
+      "resposta_contem": "10/11/2026"
+    },
+    {
+      "id": "p2",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "quando mudou o tipo do portfolio?",
+      "commits": [
+        "d903384",
+        "9018c9d",
+        "d95c018"
+      ],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "24/12/2026|10/11/2026|20/06/2026"
+    },
+    {
+      "id": "p3",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "o que esse projeto faz?",
+      "commits": [],
+      "situacoes": [
+        "respondido"
+      ],
+      "resposta_contem": "portf[óo]lio|site"
+    },
+    {
+      "id": "p4",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "quais foram as maiores mudanças?",
+      "commits": [
+        "9018c9d",
+        "d95c018",
+        "c204ca2",
+        "a017cea",
+        "d903384"
+      ],
+      "situacoes": [
+        "respondido"
+      ],
+      "resposta_contem": "astro|react|ingl|redesign|redesenh"
+    },
+    {
+      "id": "p5",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "quando entrou a versão em inglês?",
+      "commits": [
+        "c204ca2"
+      ],
+      "situacoes": [
+        "respondido"
+      ],
+      "resposta_contem": "03/12/2026"
+    },
+    {
+      "id": "p6",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "o que mudou em dezembro?",
+      "commits": [
+        "c204ca2",
+        "d2281f9",
+        "d903384",
+        "a46ec56",
+        "d958df5",
+        "b1ee326",
+        "05361b9"
+      ],
+      "situacoes": [
+        "respondido"
+      ],
+      "resposta_contem": "ingl|[óo]ticas|client|/dev|desenvolvedor|estudo"
+    },
+    {
+      "id": "p7",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "quantos commits tem e quem fez?",
+      "commits": [],
+      "situacoes": [
+        "respondido"
+      ],
+      "resposta_contem": "118[\\s\\S]*georgepxto|georgepxto[\\s\\S]*118"
+    },
+    {
+      "id": "p8",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "por que a página travava?",
+      "commits": [
+        "6033246"
+      ],
+      "situacoes": [
+        "registrado"
+      ],
+      "resposta_contem": "gr[áa]fico|atividade|layout|c[ée]lula"
+    },
+    {
+      "id": "p9",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "e antes disso era o que?",
+      "commits": [
+        "d95c018",
+        "9018c9d",
+        "77b261f"
+      ],
+      "situacoes": [
+        "respondido"
+      ],
+      "resposta_contem": "react|vite",
+      "conversa": [
+        {
+          "pergunta": "quando mudou para astro?",
+          "resposta": "O projeto mudou para Astro em 10/11/2026."
+        }
+      ]
+    },
+    {
+      "id": "p10",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "receita de bolo de chocolate",
+      "commits": [],
+      "situacoes": [
+        "nao_encontrado"
+      ],
+      "resposta_contem": "."
+    },
+    {
+      "id": "t1",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "quando entrou o projeto da Veras Clin?",
+      "commits": [
+        "d958df5"
+      ],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "20/12/2026"
+    },
+    {
+      "id": "t2",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "quantos commits teve em novembro de 2026?",
+      "commits": [],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "\\b84\\b"
+    },
+    {
+      "id": "t3",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "qual foi a última mudança?",
+      "commits": [
+        "05361b9"
+      ],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "24/12/2026"
+    },
+    {
+      "id": "t4",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "qual arquivo mais mudou no projeto?",
+      "commits": [],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "index\\.astro"
+    },
+    {
+      "id": "t5",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "quando o three.js foi adicionado?",
+      "commits": [],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista",
+        "nao_encontrado"
+      ],
+      "resposta_contem": "\\bn[ãa]o\\b|nunca|nenhum"
+    },
+    {
+      "id": "t6",
+      "repositorio": "matheusmongarde/zapflow",
+      "texto": "quem criou esse projeto?",
+      "commits": [],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "Matheus"
+    },
+    {
+      "id": "t7",
+      "repositorio": "matheusmongarde/zapflow",
+      "texto": "quando adicionaram o docker?",
+      "commits": [
+        "91f4ff5"
+      ],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "02/12/2026",
+      "resposta_proibe": "primeiro commit"
+    },
+    {
+      "id": "t8",
+      "repositorio": "matheusmongarde/zapflow",
+      "texto": "o que já foi feito de segurança?",
+      "commits": [
+        "f84985b",
+        "b557fdd",
+        "af7af84"
+      ],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "SSRF|CSP|requisi|webhook|XSS|m[íi]dia"
+    },
+    {
+      "id": "t9",
+      "repositorio": "georgepxto/wireless-battery-rust",
+      "texto": "qual versão saiu em 19/11?",
+      "commits": [
+        "948832f"
+      ],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "0\\.11"
+    },
+    {
+      "id": "t10",
+      "repositorio": "georgepxto/wireless-battery-rust",
+      "texto": "da pra usar no linux?",
+      "commits": [],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "\\bn[ãa]o\\b|(apenas|s[óo]|somente|exclusiv\\w*)[^.]*windows",
+      "resposta_proibe": "^\\s*sim\\b"
+    },
+    {
+      "id": "t11",
+      "repositorio": "georgepxto/wireless-battery-rust",
+      "texto": "quais marcas de mouse ele suporta?",
+      "commits": [],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "Logitech[\\s\\S]*Razer|Razer[\\s\\S]*Logitech"
+    },
+    {
+      "id": "t12",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "o projeto ficou parado em algum período?",
+      "commits": [],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "11/10/2025|outubro de 2025|20/06/2026|junho de 2026"
+    },
+    {
+      "id": "t13",
+      "repositorio": "matheusmongarde/zapflow",
+      "texto": "o que mudou nos dias 3 e 4 de dezembro?",
+      "commits": [
+        "f3fd2a8",
+        "f84985b",
+        "5927564",
+        "b557fdd",
+        "fff220d",
+        "5e3a292"
+      ],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "\\b0?3 (de|/)[^.]*(SSRF|OpenAI|requisi)|03/12[^.]*(SSRF|OpenAI|requisi)"
+    },
+    {
+      "id": "t14",
+      "repositorio": "georgepxto/wireless-battery-rust",
+      "texto": "quando removeram o hidapi?",
+      "commits": [
+        "bcc7219"
+      ],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "17/11/2026"
+    },
+    {
+      "id": "t15",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "qnd tiraram os depoimento do site",
+      "commits": [
+        "0614e17"
+      ],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "25/11/2026"
+    },
+    {
+      "id": "t16",
+      "repositorio": "matheusmongarde/zapflow",
+      "texto": "quantas linhas de código tem?",
+      "commits": [],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "14[01][.,]?\\d{3}|14[01] mil"
+    },
+    {
+      "id": "t17",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "o site ja foi feito em wordpress?",
+      "commits": [],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista",
+        "nao_encontrado"
+      ],
+      "resposta_contem": "\\bn[ãa]o\\b|nunca|nenhum"
+    },
+    {
+      "id": "t18",
+      "repositorio": "matheusmongarde/zapflow",
+      "texto": "como funciona a pausa da IA quando o atendente responde?",
+      "commits": [
+        "208115f"
+      ],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "atendente|pausa"
+    }
+  ],
+  "gerais_reservadas": [
+    {
+      "id": "u1",
+      "repositorio": "georgepxto/wireless-battery-rust",
+      "texto": "quando apareceu o widget na barra de tarefas?",
+      "commits": [
+        "a76b09a"
+      ],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "17/11/2026"
+    },
+    {
+      "id": "u2",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "quando começou a usar o lenis?",
+      "commits": [
+        "4d3e22a"
+      ],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "25/11/2026"
+    },
+    {
+      "id": "u3",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "quantos commits foram feitos em 24 de dezembro?",
+      "commits": [],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "\\b18\\b"
+    },
+    {
+      "id": "u4",
+      "repositorio": "matheusmongarde/zapflow",
+      "texto": "qual foi o maior commit?",
+      "commits": [
+        "ef3132f"
+      ],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "02/12/2026|aberto e gr[áa]tis"
+    },
+    {
+      "id": "u5",
+      "repositorio": "georgepxto/wireless-battery-rust",
+      "texto": "qual arquivo mudou mais vezes?",
+      "commits": [],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "Cargo\\.toml"
+    },
+    {
+      "id": "u6",
+      "repositorio": "matheusmongarde/zapflow",
+      "texto": "quando corrigiram o problema do pix?",
+      "commits": [
+        "2ed2247",
+        "af7af84"
+      ],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "02/12/2026"
+    },
+    {
+      "id": "u7",
+      "repositorio": "georgepxto/wireless-battery-rust",
+      "texto": "quando saiu a versão 0.10.0?",
+      "commits": [
+        "9868cbc"
+      ],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "18/11/2026"
+    },
+    {
+      "id": "u8",
+      "repositorio": "matheusmongarde/zapflow",
+      "texto": "quando entrou o suporte a Telegram?",
+      "commits": [],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista",
+        "nao_encontrado"
+      ],
+      "resposta_contem": "\\bn[ãa]o\\b|nunca|nenhum"
+    },
+    {
+      "id": "u9",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "o que foi feito em outubro de 2025?",
+      "commits": [
+        "77b261f",
+        "998f993",
+        "c81904d",
+        "c2482be",
+        "0dbbea4",
+        "6bb1445",
+        "9329b02",
+        "2184b54",
+        "d31b466"
+      ],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "GitHub Pages|deploy|publica|layout|estrutura|inicial|favicon"
+    },
+    {
+      "id": "u10",
+      "repositorio": "matheusmongarde/zapflow",
+      "texto": "esqueci a senha, tem como redefinir?",
+      "commits": [
+        "42dc607"
+      ],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "redefinir-senha|comando"
+    },
+    {
+      "id": "u11",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "o react ainda é usado?",
+      "commits": [
+        "9018c9d"
+      ],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "\\bn[ãa]o\\b|nunca|nenhum"
+    },
+    {
+      "id": "u12",
+      "repositorio": "georgepxto/wireless-battery-rust",
+      "texto": "em que linguagem foi feito?",
+      "commits": [],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "Rust"
+    },
+    {
+      "id": "v1",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "quando entrou a foto de perfil?",
+      "commits": [
+        "8ddd75e",
+        "bcb6ad1"
+      ],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "12/11/2026"
+    },
+    {
+      "id": "v2",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "o que mudou em julho de 2026?",
+      "commits": [
+        "dd6eacd"
+      ],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "texto|copy|hero|contato"
+    },
+    {
+      "id": "v3",
+      "repositorio": "matheusmongarde/zapflow",
+      "texto": "quando bloquearam o node2shell?",
+      "commits": [
+        "b557fdd"
+      ],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "04/12/2026"
+    },
+    {
+      "id": "v4",
+      "repositorio": "georgepxto/wireless-battery-rust",
+      "texto": "já teve suporte a Arduino?",
+      "commits": [],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista",
+        "nao_encontrado"
+      ],
+      "resposta_contem": "\\bn[ãa]o\\b|nunca|nenhum"
+    },
+    {
+      "id": "v5",
+      "repositorio": "matheusmongarde/zapflow",
+      "texto": "quem fez mais commits?",
+      "commits": [],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "Matheus Bueno"
+    },
+    {
+      "id": "v6",
+      "repositorio": "georgepxto/wireless-battery-rust",
+      "texto": "ficou quanto tempo parado depois de 20 de novembro?",
+      "commits": [],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "2[12] dias|12/12/2026"
+    },
+    {
+      "id": "v7",
+      "repositorio": "matheusmongarde/zapflow",
+      "texto": "que banco de dados usa?",
+      "commits": [],
+      "situacoes": [
+        "respondido",
+        "registrado",
+        "pista"
+      ],
+      "resposta_contem": "sqlite"
+    },
+    {
+      "id": "v8",
+      "repositorio": "georgepxto/Portfolio",
+      "texto": "por que tiraram o template antigo do processo?",
+      "commits": [],
+      "situacoes": [
+        "pista",
+        "nao_encontrado"
+      ],
+      "resposta_contem": "n[ãa]o (encontrei|foi|h[áa])",
+      "resposta_proibe": "o motivo (para|foi|da)"
     }
   ]
 }
