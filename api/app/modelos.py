@@ -109,7 +109,13 @@ class TrechoEncontrado(BaseModel):
 class Situacao(str, Enum):
     registrado = "registrado"  # o motivo está escrito no histórico
     pista = "pista"  # há mudanças relacionadas, mas ninguém escreveu o motivo
+    respondido = "respondido"  # pergunta que não é de motivo, respondida com o histórico
     nao_encontrado = "nao_encontrado"
+
+
+class Conversa(BaseModel):
+    pergunta: str = Field(max_length=500)
+    resposta: str = Field(max_length=3000)
 
 
 class PerguntaEntrada(BaseModel):
@@ -121,6 +127,12 @@ class PerguntaEntrada(BaseModel):
     )
     ate: AwareDatetime | None = Field(
         default=None, description="Só o que existia até esta data", examples=[None]
+    )
+    conversa: list[Conversa] = Field(
+        default=[],
+        max_length=3,
+        description="As últimas perguntas e respostas, para entender 'e antes disso?'",
+        examples=[[]],
     )
 
 

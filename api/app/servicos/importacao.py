@@ -13,7 +13,7 @@ from psycopg import Connection, OperationalError
 
 from app.banco import pool
 from app.servicos import embeddings
-from app.servicos.git import Commit, ErroGit, clonar, ler_branch, ler_commits
+from app.servicos.git import Commit, ErroGit, clonar, ler_branch, ler_commits, ler_leia_me
 from app.servicos.ollama import ErroIA
 from app.servicos.trechos import Trecho, quebrar
 
@@ -49,6 +49,7 @@ def _importar(repositorio_id: int) -> None:
     # Sem conexão aberta aqui: o clone e os embeddings podem levar minutos.
     with clonar(linha["dono"], linha["nome"]) as pasta:
         branch, commits = ler_branch(pasta), ler_commits(pasta)
+        leia_me = ler_leia_me(pasta)
     trechos = [quebrar(commit) for commit in commits]
     vetores = iter(embeddings.gerar([t.texto for do_commit in trechos for t in do_commit]))
 
@@ -65,10 +66,11 @@ def _importar(repositorio_id: int) -> None:
         conexao.execute(
             """
             UPDATE repositorios
-            SET status = 'pronto', erro = NULL, branch = %s, ultimo_hash = %s, atualizado_em = now()
+            SET status = 'pronto', erro = NULL, branch = %s, ultimo_hash = %s,
+                leia_me = %s, atualizado_em = now()
             WHERE id = %s
             """,
-            [branch, commits[-1].hash, repositorio_id],
+            [branch, commits[-1].hash, leia_me, repositorio_id],
         )
 
 

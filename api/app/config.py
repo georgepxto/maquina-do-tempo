@@ -29,6 +29,9 @@ class Config(BaseSettings):
     llm_chave: str = ""
     llm_raciocinio: str = ""
 
+    # Para mostrar as datas dos commits no dia certo.
+    fuso: str = "America/Sao_Paulo"
+
     chave_api: str = ""
     perguntas_por_visitante: int = Field(default=15, ge=1)
     perguntas_por_dia: int = Field(default=200, ge=1)

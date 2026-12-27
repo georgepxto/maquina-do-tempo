@@ -71,6 +71,7 @@ function TimeMachine({ repo, commits }: { repo: Repo; commits: Commit[] }) {
   const [playing, setPlaying] = useState(false)
   const [answers, setAnswers] = useState<Answer[]>([])
   const [shown, setShown] = useState<number | null>(null)
+  const [conversationSize, setConversationSize] = useState(0)
   const [focus, setFocus] = useState<Evidence | null>(null)
   const result = useRef<HTMLDivElement>(null)
   const commitPanel = useRef<HTMLDivElement>(null)
@@ -82,11 +83,17 @@ function TimeMachine({ repo, commits }: { repo: Repo; commits: Commit[] }) {
     queryFn: () => api.commits(repo.id, file!),
     enabled: file !== null,
   })
+  const conversa = answers
+    .slice(0, conversationSize)
+    .slice(0, 3)
+    .reverse()
+    .map((a) => ({ pergunta: a.texto, resposta: a.resposta }))
   const ask = useMutation({
     mutationFn: (texto: string) =>
-      api.ask(repo.id, { texto, arquivo: file, ate: past?.data ?? null }),
+      api.ask(repo.id, { texto, arquivo: file, ate: past?.data ?? null, conversa }),
     onSuccess: (answer) => {
       setAnswers((previous) => [answer, ...previous])
+      setConversationSize((size) => size + 1)
       setShown(answer.id)
       setFocus(null)
     },
@@ -179,6 +186,8 @@ function TimeMachine({ repo, commits }: { repo: Repo; commits: Commit[] }) {
             onPresent={() => goTo(last)}
             pending={ask.isPending}
             onAsk={submit}
+            continuing={conversationSize > 0 && !ask.isPending}
+            onRestart={() => setConversationSize(0)}
           />
           <div ref={result} className="result">
             {ask.isPending ? (

@@ -44,7 +44,7 @@ export interface RepoFile {
   existe: boolean
 }
 
-export type Verdict = 'registrado' | 'pista' | 'nao_encontrado'
+export type Verdict = 'registrado' | 'pista' | 'respondido' | 'nao_encontrado'
 
 export interface Evidence {
   hash: string
@@ -67,4 +67,5 @@ export interface Question {
   texto: string
   arquivo: string | null
   ate: string | null
+  conversa: { pergunta: string; resposta: string }[]
 }

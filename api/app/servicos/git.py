@@ -17,6 +17,7 @@ from tempfile import TemporaryDirectory
 LIMITE_COMMITS = 500
 LIMITE_BYTES = 200 * 1024 * 1024
 LIMITE_DIFF = 100_000  # caracteres por arquivo em cada commit
+LIMITE_LEIA_ME = 20_000
 TEMPO_CLONE = 120  # segundos
 TEMPO_LEITURA = 60
 
@@ -129,6 +130,16 @@ def _clonar_endereco(endereco: str) -> Iterator[Path]:
 
 def ler_branch(pasta: Path) -> str:
     return _git("-C", str(pasta), "symbolic-ref", "--short", "HEAD", tempo=TEMPO_LEITURA).strip()
+
+
+def ler_leia_me(pasta: Path) -> str | None:
+    """O README da raiz, no estado atual."""
+    nomes = _git("-C", str(pasta), "ls-tree", "--name-only", "-z", "HEAD", tempo=TEMPO_LEITURA)
+    nome = next((n for n in nomes.split("\0") if n.lower() in ("readme.md", "readme", "readme.txt")), None)
+    if nome is None:
+        return None
+    texto = _git("-C", str(pasta), "show", f"HEAD:{nome}", tempo=TEMPO_LEITURA)
+    return texto.replace("\0", "")[:LIMITE_LEIA_ME]
 
 
 def ler_commits(pasta: Path) -> list[Commit]:

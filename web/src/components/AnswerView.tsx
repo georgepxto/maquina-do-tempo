@@ -1,4 +1,4 @@
-import { CircleCheck, CircleHelp, CircleSlash, type LucideIcon } from 'lucide-react'
+import { BookOpen, CircleCheck, CircleHelp, CircleSlash, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { formatDay, shortHash } from '../lib/format'
 import type { Answer, Evidence, Verdict } from '../types'
@@ -13,6 +13,11 @@ const verdicts: Record<Verdict, { icon: LucideIcon; title: string; detail: strin
     icon: CircleHelp,
     title: 'Só uma pista',
     detail: 'Achei a mudança, mas não uma frase que diga o motivo.',
+  },
+  respondido: {
+    icon: BookOpen,
+    title: 'Respondido com o histórico',
+    detail: 'Confira os commits usados.',
   },
   nao_encontrado: {
     icon: CircleSlash,
@@ -35,7 +40,10 @@ export function AnswerView({ answer, selected, onEvidence }: Props) {
       <p className="verdict">
         <Icon aria-hidden="true" />
         <span>
-          <strong>{title}.</strong> {detail}
+          <strong>{title}.</strong>{' '}
+          {answer.situacao === 'respondido' && answer.evidencias.length === 0
+            ? 'Vem dos números e do README do projeto.'
+            : detail}
         </span>
       </p>
       {answer.situacao !== 'nao_encontrado' && <p className="answer-text">{answer.resposta}</p>}

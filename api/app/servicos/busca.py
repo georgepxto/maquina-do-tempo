@@ -113,7 +113,7 @@ def buscar(
             FROM notas
             ORDER BY nota DESC, distancia, id LIMIT %(candidatos)s
         )
-        SELECT c.hash, c.data, c.titulo, v.origem, m.caminho, v.texto,
+        SELECT v.id, c.hash, c.data, c.titulo, v.origem, m.caminho, v.texto,
                coalesce(1 - v.distancia, 0) AS semelhanca
         FROM por_sentido s
         FULL JOIN por_palavra p USING (id)

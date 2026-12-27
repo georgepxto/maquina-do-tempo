@@ -1,54 +1,62 @@
 from datetime import datetime
 
-from app.servicos.evidencias import Citacao, conferir, diz_a_razao
+from app.servicos.evidencias import diz_a_razao, melhor_frase, possiveis_razoes, separar_frases
 
 
-def trecho(texto, hash_="a", origem="mensagem"):
-    return {"hash": hash_, "data": datetime(2026, 1, 1), "titulo": "T", "origem": origem, "caminho": None, "texto": texto}
+def trecho(texto, caminho=None, hash_="a", dia=1):
+    return {
+        "hash": hash_, "data": datetime(2026, 1, dia), "titulo": "T", "caminho": caminho,
+        "origem": "diff" if caminho else "mensagem", "texto": f"Arquivo: {caminho}\n{texto}" if caminho else texto,
+    }  # fmt: skip
 
 
-TRECHOS = [
-    trecho("- Devolve a memória ao Windows\n  depois de cada leitura.", "a"),
-    trecho("Arquivo: m.rs\n@@ -1 +1 @@\n-let x = antigo();\n+let x = novo_valor();\n+// evita travar\n", "b", "diff"),
-]
+def textos(t):
+    return [f.texto for f in separar_frases(t)]
 
 
-def hashes(*citacoes):
-    return [e["hash"] for e in conferir([Citacao(trecho=n, texto=t) for n, t in citacoes], TRECHOS)]
+def test_comentario_em_varias_linhas_vira_uma_frase():
+    codigo = "@@ -1 +1 @@\n+//! ja vem compilado, porque o toolchain\n+//! nao inclui o windres. Outra frase sem relacao.\n+let a = um_valor(1); // evita travar no inicio\n+}\n"
 
-
-def test_aceita_citacao_real_com_espacos_e_pontuacao_diferentes():
-    assert hashes((1, '"Devolve a memória ao Windows depois de cada leitura"')) == ["a"]
-
-
-def test_aceita_codigo_sem_os_sinais_do_diff():
-    assert hashes((2, "let x = novo_valor();\n// evita travar")) == ["b"]
-
-
-def test_corrige_o_numero_do_trecho():
-    assert hashes((2, "Devolve a memória ao Windows"), (99, "let x = novo_valor()")) == ["a", "b"]
-
-
-def test_descarta_inventada_curta_e_repetida():
-    assert hashes((1, "Economiza memória porque o PC travava")) == []
-    assert hashes((1, "memória"), (1, "")) == []
-    assert hashes((1, "Devolve a memória"), (1, "devolve a memória ")) == ["a"]
-
-
-def test_ignora_sinais_de_comentario_no_meio_da_frase():
-    codigo = "+//! ja vem compilado, porque o toolchain\n+//! nao inclui o windres.\n # outra\n # linha\n"
-    citacoes = [
-        Citacao(trecho=1, texto="porque o toolchain nao inclui o windres"),
-        Citacao(trecho=1, texto="# outra linha"),
+    assert textos(trecho(codigo, "build.rs")) == [
+        "ja vem compilado, porque o toolchain nao inclui o windres.",
+        "Outra frase sem relacao.",
+        "evita travar no inicio",
     ]
 
-    assert len(conferir(citacoes, [trecho(codigo)])) == 2
+
+def test_itens_e_paragrafos_nao_se_misturam():
+    assert textos(trecho("Resumo da mudança em\nduas linhas.\n\n- Um item que\n  continua aqui\n- Outro item bem curto")) == [
+        "Resumo da mudança em duas linhas.",
+        "Um item que continua aqui",
+        "Outro item bem curto",
+    ]
 
 
-def test_ignora_marcacao_do_markdown():
-    texto = "- `hidapi` is pinned to **2.6.4**, the last one\n  that doesn't require `dlltool`."
+def test_linha_apagada_nao_se_junta_com_a_nova():
+    frases = separar_frases(trecho("@@ -1 +1 @@\n-# usa a versao antiga\n+# usa a versao nova\n", "a.py"))
 
-    assert len(conferir([Citacao(trecho=1, texto="hidapi is pinned to 2.6.4, the last one that doesn't require dlltool")], [trecho(texto)])) == 1
+    assert [(f.texto, f.removida) for f in frases] == [("usa a versao antiga", True), ("usa a versao nova", False)]
+
+
+def test_a_razao_vale_para_quem_escreveu_primeiro_e_nao_para_quem_apagou():
+    frase = "fixado na 2.6.4 porque a seguinte exige dlltool"
+    apagou = trecho(f"@@ -1 +0 @@\n-# {frase}\n", "Cargo.toml", "apagou", 1)
+    repetiu = trecho(f"@@ -0 +1 @@\n+# {frase}\n", "Cargo.toml", "repetiu", 3)
+    criou = trecho(f"@@ -0 +1 @@\n+# {frase}\n", "Cargo.toml", "criou", 2)
+
+    razoes = possiveis_razoes([apagou, repetiu, criou], "por que 2.6.4?", 5)
+
+    assert [r.trecho["hash"] for r in razoes] == ["criou"]
+
+
+def test_razoes_ligadas_a_pergunta_vem_primeiro():
+    a = trecho("- Fecha o arquivo para não vazar\n- Usa cache porque o disco era lento\n- Muda a cor do botão")
+
+    assert [r.texto for r in possiveis_razoes([a], "por que o cache do disco?", 5)] == [
+        "Usa cache porque o disco era lento",
+        "Fecha o arquivo para não vazar",
+    ]
+    assert melhor_frase(a, "a cor do botão").texto == "Muda a cor do botão"
 
 
 def test_reconhece_uma_razao():

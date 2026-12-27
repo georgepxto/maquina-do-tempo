@@ -669,7 +669,9 @@ a.repo-name::after {
 }
 
 .is-registrado .verdict svg,
-.is-registrado .verdict strong {
+.is-registrado .verdict strong,
+.is-respondido .verdict svg,
+.is-respondido .verdict strong {
   color: var(--green);
 }
 

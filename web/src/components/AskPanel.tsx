@@ -12,9 +12,11 @@ interface Props {
   onPresent: () => void
   pending: boolean
   onAsk: (text: string) => void
+  continuing: boolean
+  onRestart: () => void
 }
 
-export function AskPanel({ files, file, onFile, samples, past, onPresent, pending, onAsk }: Props) {
+export function AskPanel({ files, file, onFile, samples, past, onPresent, pending, onAsk, continuing, onRestart }: Props) {
   const [text, setText] = useState('')
   const [error, setError] = useState('')
   const [fileText, setFileText] = useState('')
@@ -36,13 +38,15 @@ export function AskPanel({ files, file, onFile, samples, past, onPresent, pendin
 
   return (
     <form className="ask" onSubmit={submit}>
-      <label htmlFor="question">Por que o código mudou?</label>
+      <label htmlFor="question">Pergunte ao histórico</label>
       <textarea
         id="question"
         rows={2}
         maxLength={500}
         value={text}
-        placeholder="Pergunte sobre uma mudança, um arquivo ou uma decisão"
+        placeholder={
+          continuing ? 'Continue a conversa, como em "e antes disso?"' : 'Por que mudou, quando entrou, como era antes'
+        }
         aria-describedby="question-error"
         aria-invalid={error !== ''}
         onChange={(event) => {
@@ -106,6 +110,15 @@ export function AskPanel({ files, file, onFile, samples, past, onPresent, pendin
           A resposta vai usar só o que existia até {formatDay(past.data)}.{' '}
           <button type="button" className="link" onClick={onPresent}>
             Voltar ao presente
+          </button>
+        </p>
+      )}
+
+      {continuing && (
+        <p className="past-note">
+          A pergunta continua a conversa.{' '}
+          <button type="button" className="link" onClick={onRestart}>
+            Começar outra
           </button>
         </p>
       )}

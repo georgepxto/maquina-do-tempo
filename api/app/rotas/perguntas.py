@@ -10,7 +10,7 @@ from app.modelos import Evidencia, PerguntaEntrada, PerguntaSaida, Status
 from app.rotas.repositorios import NAO_ENCONTRADO, IdRepositorio, obter
 from app.seguranca import Protegida, Visitante
 from app.servicos.limites import contar_pergunta
-from app.servicos.perguntas import responder
+from app.servicos.perguntas import Consulta, responder
 
 router = APIRouter(
     prefix="/repositorios/{repositorio_id}/perguntas", tags=["perguntas"], responses=NAO_ENCONTRADO
@@ -36,7 +36,15 @@ def perguntar(
         contar_pergunta(visitante)
 
     # Sem segurar uma conexão do banco enquanto a LLM escreve.
-    resultado = responder(repositorio_id, entrada.texto, entrada.arquivo, entrada.ate)
+    resultado = responder(
+        Consulta(
+            repositorio_id,
+            entrada.texto,
+            entrada.arquivo,
+            entrada.ate,
+            [(c.pergunta, c.resposta) for c in entrada.conversa],
+        )
+    )
     evidencias = [Evidencia.model_validate(e) for e in resultado.evidencias]
 
     with pool.connection() as conexao:

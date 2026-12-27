@@ -2,10 +2,19 @@ import json
 
 import httpx
 import pytest
+from pydantic import BaseModel, Field
 
 from app.config import config
 from app.servicos import llm, ollama
-from app.servicos.perguntas import Citacoes
+
+
+class Citacao(BaseModel):
+    trecho: int
+    texto: str
+
+
+class Citacoes(BaseModel):
+    citacoes: list[Citacao] = Field(json_schema_extra={"maxItems": 4})
 
 
 def simular(monkeypatch, responder):
