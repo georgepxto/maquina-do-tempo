@@ -16,6 +16,9 @@ services:
     <<: *servidor
     ports: !reset []
     deploy: !reset null
+    # Um peso, e não um teto: com a VPS livre, o Ollama usa tudo; quando outro container
+    # precisa do processador, passa na frente. O normal é 1024.
+    cpu_shares: 256
     environment:
       # Mantém o modelo de embeddings na memória. Sem isso, a primeira pergunta depois de
       # alguns minutos parados espera ele carregar.
@@ -26,6 +29,8 @@ services:
 
   api:
     <<: *servidor
+    environment:
+      PLACA_DE_VIDEO: "false"
 
   web:
     <<: *servidor

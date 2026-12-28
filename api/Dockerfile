@@ -21,9 +21,9 @@ USER app
 
 ENV PYTHONUNBUFFERED=1
 EXPOSE 8000
-HEALTHCHECK --interval=5s --timeout=8s --start-period=20s --retries=10 \
+HEALTHCHECK --interval=30s --timeout=8s --start-period=60s --start-interval=2s --retries=3 \
     CMD ["python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/saude', timeout=7)"]
 
 # --proxy-headers: quem fala com a API é o Caddy, e o IP do visitante vem em um cabeçalho.
 # É seguro confiar nele porque a API não tem porta aberta para fora do Docker.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*", "--no-access-log"]

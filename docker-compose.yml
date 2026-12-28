@@ -17,9 +17,12 @@ services:
       - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
-      interval: 3s
-      timeout: 3s
-      retries: 20
+      # Confere sempre só enquanto liga. Depois, uma vez a cada 30 segundos basta.
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
 
   ollama:
     image: ollama/ollama:latest
@@ -31,9 +34,11 @@ services:
       - modelos:/root/.ollama
     healthcheck:
       test: ["CMD", "ollama", "list"]
-      interval: 3s
+      interval: 30s
       timeout: 5s
-      retries: 20
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
     # Usa a placa de vídeo NVIDIA. Em uma máquina sem ela, remova este bloco "deploy".
     deploy:
       resources:
@@ -66,6 +71,7 @@ services:
       POSTGRES_PORT: 5432
       OLLAMA_HOST: ollama
       OLLAMA_PORT: 11434
+      PLACA_DE_VIDEO: ${PLACA_DE_VIDEO:-true}
       MODELO_EMBEDDINGS: ${MODELO_EMBEDDINGS:-bge-m3}
       MODELO_LLM: ${MODELO_LLM:-qwen3:8b}
       LLM_URL: ${LLM_URL:-}

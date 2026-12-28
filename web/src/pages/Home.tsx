@@ -6,7 +6,7 @@ import { api } from '../api'
 import { Notice } from '../components/Notice'
 import { TrunkSlot, useStage } from '../components/Stage'
 import { TopBar } from '../components/TopBar'
-import { formatDay, isBusy, isReading, plural, readingText } from '../lib/format'
+import { formatDay, isReading, plural, pollEvery, readingText } from '../lib/format'
 import { trunkOf } from '../lib/trunk'
 import type { Commit, Repo } from '../types'
 
@@ -20,7 +20,7 @@ export function Home() {
     queryKey: ['repos'],
     queryFn: api.repos,
     staleTime: 0,
-    refetchInterval: ({ state }) => (state.data?.some((repo) => isBusy(repo) || isReading(repo)) ? 1500 : false),
+    refetchInterval: ({ state }) => pollEvery(state.data ?? []),
   })
   const ready = (repos.data ?? [])
     .filter((repo) => repo.status === 'pronto')

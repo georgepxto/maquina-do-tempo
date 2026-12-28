@@ -21,6 +21,8 @@ class Config(BaseSettings):
 
     ollama_host: str = "127.0.0.1"
     ollama_port: int = 11435
+    # Na VPS não há placa: os embeddings ficam sempre no processador.
+    placa_de_video: bool = True
     modelo_embeddings: str = "bge-m3"
     modelo_llm: str = "qwen3:8b"
 

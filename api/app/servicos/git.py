@@ -6,18 +6,24 @@ Isso permite testar tudo com um repositório pequeno criado no próprio teste.
 
 import os
 import re
+import shutil
 import subprocess
+import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path, PurePosixPath
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, gettempdir
 
-LEITURAS_AO_MESMO_TEMPO = 8
+PREFIXO = "maquina-"  # das pastas temporárias
+LEITURAS_AO_MESMO_TEMPO = min(8, os.cpu_count() or 1)
 LIMITE_COMMITS = 500
 LIMITE_BYTES = 200 * 1024 * 1024
+MUITO_GRANDE = f"Repositório acima de {LIMITE_BYTES // 1024**2} MB"
+DEMOROU_NO_CLONE = "O download demorou demais. O repositório pode ser grande demais"
+INTERVALO_DA_VIGIA = 0.5  # segundos entre as conferências do tamanho durante o clone
 LIMITE_DIFF = 100_000  # caracteres por arquivo em cada commit
 LIMITE_LEIA_ME = 20_000
 TEMPO_CLONE = 120  # segundos
@@ -69,7 +75,29 @@ def gerado_por_ferramenta(caminho: str) -> bool:
     return nome in ARQUIVOS_DE_LOCK or nome.endswith((".min.js", ".min.css", ".map"))
 
 
-def _git(*argumentos: str, tempo: int, isolar: bool = True) -> str:
+def apagar_sobras() -> None:
+    """Pastas de clones que ficaram para trás porque a API foi morta no meio."""
+    antigas = time.time() - 3600  # as recentes podem ser de outra cópia da API
+    for pasta in Path(gettempdir()).glob(f"{PREFIXO}*"):
+        try:
+            if pasta.is_dir() and pasta.stat().st_mtime < antigas:
+                shutil.rmtree(pasta, ignore_errors=True)
+        except OSError:
+            continue
+
+
+def _tamanho(pasta: Path) -> int:
+    total = 0
+    for arquivo in pasta.rglob("*"):
+        try:
+            total += arquivo.stat().st_size
+        except OSError:  # o Git apaga arquivos temporários enquanto baixa
+            continue
+    return total
+
+
+def _git(*argumentos: str, tempo: int, isolar: bool = True, vigiada: Path | None = None) -> str:
+    """Roda o Git. Se a pasta vigiada passar do limite de tamanho, para na hora."""
     # Os argumentos vão em lista, sem passar por um shell: um endereço com ";" ou
     # "&&" seria só um texto estranho, nunca um segundo comando.
     ambiente = os.environ | {
@@ -81,21 +109,41 @@ def _git(*argumentos: str, tempo: int, isolar: bool = True) -> str:
         # A leitura não pode mudar conforme a configuração de Git de cada pessoa.
         ambiente |= {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}
     try:
-        resultado = subprocess.run(
+        processo = subprocess.Popen(
             ["git", *argumentos],
-            capture_output=True,
             stdin=subprocess.DEVNULL,
-            timeout=tempo,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             env=ambiente,
         )
     except FileNotFoundError:
         raise ErroGit("O Git não está instalado") from None
-    except subprocess.TimeoutExpired:
-        raise ErroGit("O Git demorou demais para responder") from None
-    if resultado.returncode != 0:
-        detalhe = resultado.stderr.decode("utf-8", "replace").strip()
+    fim = time.monotonic() + tempo
+    with processo:
+        try:
+            while True:
+                resta = fim - time.monotonic()
+                try:
+                    espera = min(resta, INTERVALO_DA_VIGIA) if vigiada else resta
+                    saida, erros = processo.communicate(timeout=max(espera, 0))
+                    break
+                except subprocess.TimeoutExpired:
+                    if time.monotonic() >= fim:
+                        raise ErroGit(DEMOROU_NO_CLONE if vigiada else "O Git demorou demais") from None
+                    if vigiada and _tamanho(vigiada) > LIMITE_BYTES:
+                        raise ErroGit(MUITO_GRANDE) from None
+        except BaseException:
+            # terminate, e não kill: assim o Git encerra também os processos que ele abriu.
+            processo.terminate()
+            try:
+                processo.wait(5)
+            except subprocess.TimeoutExpired:
+                processo.kill()
+            raise
+    if processo.returncode != 0:
+        detalhe = erros.decode("utf-8", "replace").strip()
         raise ErroGit(detalhe.splitlines()[-1] if detalhe else "O Git falhou")
-    return resultado.stdout.decode("utf-8", "replace")
+    return saida.decode("utf-8", "replace")
 
 
 @contextmanager
@@ -107,7 +155,7 @@ def clonar(dono: str, nome: str) -> Iterator[Path]:
 
 @contextmanager
 def _clonar_endereco(endereco: str) -> Iterator[Path]:
-    with TemporaryDirectory(prefix="maquina-", ignore_cleanup_errors=True) as temporaria:
+    with TemporaryDirectory(prefix=PREFIXO, ignore_cleanup_errors=True) as temporaria:
         pasta = Path(temporaria) / "repo.git"
         try:
             _git(
@@ -115,8 +163,11 @@ def _clonar_endereco(endereco: str) -> Iterator[Path]:
                 "-c", "credential.helper=",
                 # --bare traz só o histórico, sem escrever os arquivos do projeto.
                 "clone", "--quiet", "--bare", "--single-branch", "--no-tags",
+                # Um a mais que o limite basta para saber que passou, sem baixar o resto.
+                f"--depth={LIMITE_COMMITS + 1}",
                 "--", endereco, str(pasta),
                 tempo=TEMPO_CLONE,
+                vigiada=pasta,
                 isolar=False,  # o acesso à rede pode depender da configuração da máquina
             )  # fmt: skip
         except ErroGit as erro:
@@ -124,9 +175,8 @@ def _clonar_endereco(endereco: str) -> Iterator[Path]:
             if "not found" in texto or "could not read username" in texto:
                 raise ErroGit("Repositório não encontrado ou privado") from None
             raise
-        tamanho = sum(a.stat().st_size for a in pasta.rglob("*") if a.is_file())
-        if tamanho > LIMITE_BYTES:
-            raise ErroGit(f"Repositório acima de {LIMITE_BYTES // 1024**2} MB")
+        if _tamanho(pasta) > LIMITE_BYTES:
+            raise ErroGit(MUITO_GRANDE)
         yield pasta
 
 
@@ -152,7 +202,7 @@ def ler_commits(pasta: Path) -> list[Commit]:
     except ErroGit:
         raise ErroGit("O repositório não tem commits") from None
     if quantidade > LIMITE_COMMITS:
-        raise ErroGit(f"O repositório tem {quantidade} commits, e o limite é {LIMITE_COMMITS}")
+        raise ErroGit(f"O repositório passa do limite de {LIMITE_COMMITS} commits")
 
     # O caractere nulo separa os campos porque não pode aparecer em uma mensagem.
     saida = _git(

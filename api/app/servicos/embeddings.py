@@ -74,6 +74,15 @@ def gerar(textos: list[str], na_placa: bool = True) -> list[list[float] | None]:
     return vetores
 
 
+def funcionando() -> bool:
+    """Separa "estes textos são um problema" de "o modelo não está funcionando"."""
+    try:
+        gerar(["teste"])
+    except ErroIA:
+        return False
+    return True
+
+
 def gerar_um(texto: str) -> list[float]:
     """O vetor de uma pergunta, calculado no processador.
 
@@ -102,7 +111,7 @@ def _pedir(cliente: httpx.Client, textos: list[str], na_placa: bool) -> list[lis
         # Quantas camadas do modelo vão para a placa. É preciso dizer nos dois casos: sem
         # isso, o Ollama reaproveita o modelo onde ele já estiver, e a importação ficava
         # no processador se alguém tivesse feito uma pergunta antes.
-        "options": {"num_gpu": TODAS_AS_CAMADAS if na_placa else 0},
+        "options": {"num_gpu": TODAS_AS_CAMADAS if na_placa and config.placa_de_video else 0},
     }
     resposta = ollama.enviar(cliente, "/api/embed", corpo)
     if resposta.status_code in (400, 500):

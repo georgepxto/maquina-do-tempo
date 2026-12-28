@@ -1,7 +1,7 @@
 """Os embeddings calculados depois que o histórico já está na tela."""
 
 import time
-from threading import Thread
+from threading import Event, Thread
 
 import pytest
 
@@ -81,13 +81,59 @@ def test_lote_impossivel_nao_trava_a_fila(api, fila, monkeypatch):
 
     api.post("/repositorios", json=URL)
 
-    def falhar(_):
+    gerar = embeddings.gerar
+
+    def falhar(textos):
+        if textos == ["teste"]:
+            return gerar(textos)
         raise embeddings.ModeloFalhou("não conseguiu")
 
     monkeypatch.setattr(embeddings, "gerar", falhar)
     fila.calcular_pendentes()
 
     assert progresso(api) == ("pronto", 0, 0)
+
+
+def test_modelo_com_defeito_nao_descarta_a_fila(api, fila, monkeypatch):
+    from app.servicos import embeddings
+
+    api.post("/repositorios", json=URL)
+
+    def falhar(_):
+        raise embeddings.ModeloFalhou("sem memória")
+
+    with monkeypatch.context() as troca:
+        troca.setattr(embeddings, "gerar", falhar)
+        with pytest.raises(embeddings.ErroIA):
+            fila.calcular_pendentes()
+    assert progresso(api) == ("pronto", 0, 3)
+    assert api.get("/repositorios/1").json()["erro"] == "O modelo de embeddings está falhando"
+
+    fila.calcular_pendentes()
+    assert progresso(api) == ("pronto", 3, 3)
+
+
+def test_espera_mais_a_cada_falha(fila, monkeypatch):
+    esperas = []
+
+    class Parada:
+        def is_set(self):
+            return len(esperas) == 4
+
+        def wait(self, segundos):
+            esperas.append(segundos)
+
+    def cair():
+        raise fila.ErroIA("O Ollama está fora do ar")
+
+    acorde = Event()
+    acorde.set()
+    monkeypatch.setattr(fila, "_pare", Parada())
+    monkeypatch.setattr(fila, "_acorde", acorde)
+    monkeypatch.setattr(fila, "calcular_pendentes", cair)
+    fila._trabalhar()
+
+    assert esperas == [15, 30, 60, 60]
 
 
 def test_leitura_espera_a_pergunta(api, fila):

@@ -13,13 +13,16 @@ from threading import Event, Thread
 from psycopg import Error as ErroBanco
 
 from app.banco import pool
+from app.config import config
 from app.servicos import embeddings
 from app.servicos.ollama import ErroIA
 
 registro = logging.getLogger("uvicorn.error")
 
-LOTE = 32
+# No processador um lote demora mais, e uma pergunta que chega no meio espera por ele.
+LOTE = 32 if config.placa_de_video else 8
 ESPERA = 15  # segundos até tentar de novo quando a IA ou o banco falham
+ESPERA_MAXIMA = 60  # a espera dobra a cada falha seguida, até aqui
 TENTATIVAS = 3  # antes de desistir de um lote que o modelo não consegue processar
 
 _acorde = Event()
@@ -48,19 +51,21 @@ def acordar() -> None:
 
 
 def _trabalhar() -> None:
+    espera = ESPERA
     while not _pare.is_set():
         _acorde.wait()
         _acorde.clear()
         try:
             calcular_pendentes()
+            espera = ESPERA
+            continue
         except (ErroIA, ErroBanco) as erro:
-            registro.warning("Leitura parada: %s. Nova tentativa em %s s", erro, ESPERA)
-            _pare.wait(ESPERA)
-            _acorde.set()
+            registro.warning("Leitura parada: %s. Nova tentativa em %s s", erro, espera)
         except Exception:
             registro.exception("Falha inesperada na leitura")
-            _pare.wait(ESPERA)
-            _acorde.set()
+        _pare.wait(espera)
+        espera = min(espera * 2, ESPERA_MAXIMA)
+        _acorde.set()
 
 
 def calcular_pendentes() -> None:
@@ -77,6 +82,12 @@ def calcular_pendentes() -> None:
             falhas += 1
             if falhas < TENTATIVAS:
                 continue
+            if not embeddings.funcionando():
+                # O defeito é do modelo, por falta de memória, por exemplo. Tirar estes trechos
+                # da fila deixaria a busca incompleta para sempre.
+                motivo = "O modelo de embeddings está falhando"
+                _anotar_erro(lote[0]["repositorio_id"], motivo)
+                raise ErroIA(motivo) from erro
             registro.warning("%s trechos ficaram sem embedding: %s", len(lote), erro)
             vetores = [None] * len(lote)
         except ErroIA as erro:

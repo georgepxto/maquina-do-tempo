@@ -5,7 +5,7 @@ import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 
 import { api } from '../../api'
 import { Notice } from '../../components/Notice'
 import { TopBar } from '../../components/TopBar'
-import { isBusy, isReading } from '../../lib/format'
+import { isBusy, pollEvery } from '../../lib/format'
 import { trunkOf, type Trunk } from '../../lib/trunk'
 import type { Answer, Commit, Repo } from '../../types'
 import { Growing, Waiting } from './Arrival'
@@ -40,7 +40,7 @@ export function Repository() {
   const repo = useQuery({
     queryKey: ['repo', id],
     queryFn: () => api.repo(id),
-    refetchInterval: ({ state }) => (state.data && (isBusy(state.data) || isReading(state.data)) ? 1000 : false),
+    refetchInterval: ({ state }) => (state.data ? pollEvery([state.data]) : false),
   })
   const ready = repo.data?.status === 'pronto'
   const commits = useQuery({ queryKey: ['commits', id], queryFn: () => api.commits(id), enabled: ready })

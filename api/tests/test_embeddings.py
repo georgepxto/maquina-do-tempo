@@ -89,3 +89,19 @@ def test_so_a_pergunta_usa_o_processador(servidor):
     embeddings.gerar_um("pergunta")
 
     assert opcoes == [{"num_gpu": 99}, {"num_gpu": 0}]
+
+
+def test_sem_placa_tudo_fica_no_processador(servidor, monkeypatch):
+    opcoes = []
+
+    def responder(pedido):
+        corpo = json.loads(pedido.content)
+        opcoes.append(corpo["options"])
+        return httpx.Response(200, json={"embeddings": [vetor(1) for _ in corpo["input"]]})
+
+    embeddings = servidor(responder)
+    monkeypatch.setattr(embeddings.config, "placa_de_video", False)
+    embeddings.gerar(["trecho"])
+    embeddings.gerar_um("pergunta")
+
+    assert opcoes == [{"num_gpu": 0}, {"num_gpu": 0}]

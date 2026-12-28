@@ -1,5 +1,8 @@
 """Cada teste cria um repositório pequeno e lê de volta. Nada usa a internet."""
 
+import os
+import time
+
 import pytest
 
 from app.servicos import git
@@ -137,7 +140,7 @@ def test_limite_de_commits(repo, monkeypatch):
     repo.commit("Um")
     repo.commit("Dois")
 
-    with pytest.raises(ErroGit, match="2 commits"):
+    with pytest.raises(ErroGit, match="limite de 1 commits"):
         ler_commits(repo.pasta)
 
 
@@ -147,6 +150,53 @@ def test_clona_e_apaga_a_pasta_temporaria(repo):
     with _clonar_endereco(repo.pasta.as_uri()) as pasta:
         assert len(ler_commits(pasta)) == 1
     assert not pasta.exists()
+
+
+def test_clone_para_logo_depois_do_limite(repo, monkeypatch):
+    monkeypatch.setattr(git, "LIMITE_COMMITS", 2)
+    for numero in range(6):
+        repo.commit(str(numero))
+
+    with _clonar_endereco(repo.pasta.as_uri()) as pasta:
+        assert git._git("-C", str(pasta), "rev-list", "--count", "HEAD", tempo=5).strip() == "3"
+        with pytest.raises(ErroGit, match="limite de 2 commits"):
+            ler_commits(pasta)
+
+
+def test_historico_no_limite_vem_inteiro(repo, monkeypatch):
+    monkeypatch.setattr(git, "LIMITE_COMMITS", 3)
+    for numero in range(3):
+        repo.escrever(f"{numero}.txt", "a\n")
+        repo.commit(str(numero))
+
+    with _clonar_endereco(repo.pasta.as_uri()) as pasta:
+        commits = ler_commits(pasta)
+    assert [c.titulo for c in commits] == ["0", "1", "2"]
+    assert [m.caminho for m in commits[0].mudancas] == ["0.txt"]
+
+
+def test_download_grande_demais_para_no_meio(tmp_path, monkeypatch):
+    monkeypatch.setattr(git, "LIMITE_BYTES", 10)
+    monkeypatch.setattr(git, "INTERVALO_DA_VIGIA", 0.05)
+    (tmp_path / "baixado").write_bytes(b"x" * 100)
+
+    inicio = time.monotonic()
+    with pytest.raises(ErroGit, match="acima de"):
+        # Um comando que não termina sozinho faz o papel de um clone demorado.
+        git._git("-c", "alias.dormir=!sleep 10", "dormir", tempo=20, vigiada=tmp_path)
+    assert time.monotonic() - inicio < 8
+
+
+def test_apaga_so_as_sobras_antigas(tmp_path, monkeypatch):
+    monkeypatch.setattr(git, "gettempdir", lambda: str(tmp_path))
+    for nome in ("maquina-velha", "maquina-nova", "outra-velha"):
+        (tmp_path / nome).mkdir()
+    for nome in ("maquina-velha", "outra-velha"):
+        os.utime(tmp_path / nome, (0, 0))
+
+    git.apagar_sobras()
+
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["maquina-nova", "outra-velha"]
 
 
 def test_clone_que_falha_vira_erro_git(tmp_path):

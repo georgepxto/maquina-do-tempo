@@ -4,7 +4,7 @@ Na VPS rodam a tela, a API, o banco e o modelo de embeddings. A LLM é um servi�
 
 ## O que é preciso
 
-- **VPS com Linux, Docker e Docker Compose 2.24 ou mais novo.** Confira com `docker compose version`.
+- **VPS com Linux, Docker 25 ou mais novo e Docker Compose 2.24 ou mais novo.** Confira com `docker version` e `docker compose version`.
 - **4 GB de memória livre**, por estimativa: o `bge-m3` ocupa cerca de 1,3 GB, e construir a tela pede mais por alguns minutos.
 - **Cerca de 15 GB livres em disco.**
 - **Um domínio ou subdomínio** apontando para o IP da VPS.
@@ -117,6 +117,13 @@ curl -X POST https://tempo.seudominio.com/api/repositorios \
   -H "X-API-Key: SUA_CHAVE" -H "content-type: application/json" \
   -d '{"url":"https://github.com/dono/nome"}'
 ```
+
+## Quanto ela gasta
+
+Parado, o projeto usa pouco processador. Duas coisas pesam:
+
+- **Memória:** o `bge-m3` fica carregado o tempo todo, para a primeira pergunta não esperar por ele. Se a memória apertar, troque `OLLAMA_KEEP_ALIVE` no `docker-compose.vps.yml` por `10m`. Depois de 10 minutos sem uso ele sai da memória, e a pergunta seguinte demora mais.
+- **Importar um repositório:** gerar os embeddings usa o processador por alguns minutos. O Ollama tem prioridade baixa, então os outros containers continuam respondendo.
 
 ## Cuidados
 

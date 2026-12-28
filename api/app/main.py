@@ -9,7 +9,7 @@ from psycopg import OperationalError
 
 from app.banco import aplicar_migracoes, pool
 from app.rotas import busca, commits, perguntas, repositorios
-from app.servicos import leitura
+from app.servicos import git, leitura
 from app.servicos.importacao import marcar_interrompidas
 from app.servicos.limites import LimiteAtingido
 from app.servicos.ollama import ErroIA
@@ -21,6 +21,7 @@ async def ciclo_de_vida(_: FastAPI) -> AsyncIterator[None]:
     pool.open()
     aplicar_migracoes()
     marcar_interrompidas()
+    git.apagar_sobras()
     leitura.iniciar()
     yield
     leitura.parar()
