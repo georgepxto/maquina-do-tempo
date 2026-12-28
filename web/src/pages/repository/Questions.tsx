@@ -35,6 +35,19 @@ export function Questions() {
     }
   }
 
+  // Uma pergunta escolhida na primeira página já chega sendo respondida.
+  const { state, pathname } = useLocation()
+  const navigate = useNavigate()
+  const arrived = useRef((state as { ask?: string } | null)?.ask)
+  useEffect(() => {
+    const question = arrived.current
+    if (!question) return
+    arrived.current = undefined
+    // Sem isto, recarregar a página perguntaria de novo.
+    navigate(pathname, { replace: true, state: null })
+    submit(question)
+  })
+
   const fresh = !answer && !ask.isPending && !ask.error
   const others = answers.filter((a) => a.id !== answer?.id)
 

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Mark } from './Mark'
+import { SiteNav } from './SiteNav'
 
 export function TopBar({ children }: { children?: ReactNode }) {
   return (
@@ -9,7 +10,7 @@ export function TopBar({ children }: { children?: ReactNode }) {
         <Mark />
         <span>Máquina do Tempo</span>
       </Link>
-      {children}
+      {children ?? <SiteNav />}
     </header>
   )
 }

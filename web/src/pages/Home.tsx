@@ -1,19 +1,24 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RotateCw, Trash2 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type CSSProperties, type PointerEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api } from '../api'
 import { Notice } from '../components/Notice'
 import { TrunkSlot, useStage } from '../components/Stage'
 import { TopBar } from '../components/TopBar'
-import { formatDay, isReading, plural, pollEvery, readingText } from '../lib/format'
+import { canImport } from '../lib/access'
+import { byGrowth, formatDay, formatNumber, isReading, plural, pollEvery, readingText } from '../lib/format'
+import { prefersStillness } from '../lib/motion'
+import { samplesFor } from '../lib/samples'
 import { trunkOf } from '../lib/trunk'
 import type { Commit, Repo } from '../types'
 
-// Só no seu computador: em desenvolvimento ou na versão que o iniciar.bat abre.
-// Pelo celular, na mesma rede, a tela só consulta e pergunta.
-const canImport =
-  (import.meta.env.DEV || import.meta.env.MODE === 'pc') && ['127.0.0.1', 'localhost'].includes(location.hostname)
+const TITLE = 'Todo projeto cresce em anéis'
+/** Quanto dura uma passada de luz pelo tronco. */
+const GLOW_TIME = 1850
+
+/** Posição na fila de entrada: o CSS atrasa cada item um pouco mais que o anterior. */
+const order = (index: number) => ({ '--i': index }) as CSSProperties
 
 export function Home() {
   const repos = useQuery({
@@ -22,9 +27,7 @@ export function Home() {
     staleTime: 0,
     refetchInterval: ({ state }) => pollEvery(state.data ?? []),
   })
-  const ready = (repos.data ?? [])
-    .filter((repo) => repo.status === 'pronto')
-    .sort((a, b) => b.total_commits - a.total_commits)
+  const ready = byGrowth(repos.data ?? [])
   const waiting = (repos.data ?? []).filter((repo) => repo.status !== 'pronto')
   const histories = useQueries({
     queries: ready.map((repo) => ({ queryKey: ['commits', repo.id], queryFn: () => api.commits(repo.id) })),
@@ -34,13 +37,21 @@ export function Home() {
     <>
       <TopBar />
       <main className="home">
-        <h1>Todo projeto cresce em anéis</h1>
+        <h1 aria-label={TITLE}>
+          {TITLE.split(' ').map((word, i) => (
+            <span key={word} aria-hidden="true" style={order(i)}>
+              {word}{' '}
+            </span>
+          ))}
+        </h1>
         <div className="home-intro">
-          <p>
-            Cada commit vira um anel. Pergunte em português quando, como ou por que o código mudou, e veja em qual
-            anel está a prova.
-          </p>
-          {canImport && <ImportForm />}
+          <p className="lead">Cada commit vira um anel. Pergunte em português, e veja em qual anel está a prova.</p>
+          {ready.length > 0 && (
+            <p className="home-total">
+              {plural(ready.length, 'repositório', 'repositórios')},{' '}
+              <Counting to={ready.reduce((sum, repo) => sum + repo.total_commits, 0)} /> commits
+            </p>
+          )}
         </div>
 
         {repos.error ? (
@@ -54,12 +65,12 @@ export function Home() {
           <div className="loading" aria-busy="true" aria-label="Carregando" />
         ) : repos.data.length === 0 ? (
           <Notice title="Nenhum repositório ainda">
-            {canImport ? 'Cole acima o endereço de um repositório público do GitHub.' : 'Volte em breve.'}
+            {canImport ? 'Cole no campo Importar, no topo, o endereço de um repositório público do GitHub.' : 'Volte em breve.'}
           </Notice>
         ) : (
           <ul className="forest" aria-label="Repositórios">
             {ready.map((repo, i) => (
-              <Tree key={repo.id} repo={repo} commits={histories[i]?.data} />
+              <Tree key={repo.id} repo={repo} commits={histories[i]?.data} index={i} />
             ))}
           </ul>
         )}
@@ -75,33 +86,88 @@ export function Home() {
   )
 }
 
-function Tree({ repo, commits }: { repo: Repo; commits: Commit[] | undefined }) {
+function Tree({ repo, commits, index }: { repo: Repo; commits: Commit[] | undefined; index: number }) {
   const client = useQueryClient()
+  const navigate = useNavigate()
   const stage = useStage()
+  const [glowing, setGlowing] = useState(false)
+  const newest = commits?.at(-1)
+  const path = `/repositorios/${repo.id}`
+
+  // Passar o mouse faz uma luz percorrer os anéis, uma vez só.
+  useEffect(() => {
+    if (!glowing) return
+    const timer = setTimeout(() => setGlowing(false), GLOW_TIME)
+    return () => clearTimeout(timer)
+  }, [glowing])
+
   const warm = () => stage.warm(repo.id)
+  const seed = () => client.setQueryData(['repo', repo.id], repo)
   return (
-    <li>
+    <li style={order(index)}>
       <Link
-        to={`/repositorios/${repo.id}`}
-        onPointerEnter={warm}
+        to={path}
+        onPointerEnter={(event: PointerEvent) => {
+          warm()
+          if (event.pointerType === 'mouse') setGlowing(true)
+        }}
         onFocus={warm}
-        onClick={() => client.setQueryData(['repo', repo.id], repo)}
+        onClick={seed}
       >
         <TrunkSlot
           repoId={repo.id}
           className="tree"
-          scene={commits?.length ? { trunk: trunkOf(repo, commits), view: 'mini' } : null}
+          scene={commits?.length ? { trunk: trunkOf(repo, commits), view: 'mini', scanning: glowing } : null}
         />
         <strong>{repo.nome}</strong>
-        <span>de {repo.dono}</span>
         <span>
-          {plural(repo.total_commits, 'commit', 'commits')}, {formatDay(repo.primeiro_commit!)} a{' '}
-          {formatDay(repo.ultimo_commit!)}
+          de {repo.dono}, {plural(repo.total_commits, 'commit', 'commits')}
         </span>
-        {isReading(repo) && <span>{readingText(repo)}</span>}
+        {isReading(repo) ? (
+          <span>{readingText(repo)}</span>
+        ) : (
+          <span className="tree-newest" title={newest?.titulo}>
+            {newest ? `${formatDay(newest.data)}: ${newest.titulo}` : formatDay(repo.ultimo_commit!)}
+          </span>
+        )}
       </Link>
+      <ul className="tree-samples" aria-label={`Perguntas sobre ${repo.nome}`}>
+        {samplesFor(repo.dono, repo.nome)
+          .slice(0, 2)
+          .map((question) => (
+            <li key={question}>
+              <button
+                type="button"
+                onPointerEnter={warm}
+                onFocus={warm}
+                onClick={() => {
+                  seed()
+                  navigate(path, { state: { ask: question } })
+                }}
+              >
+                {question}
+              </button>
+            </li>
+          ))}
+      </ul>
     </li>
   )
+}
+
+/** Conta de zero até o total enquanto os troncos se abrem. */
+function Counting({ to }: { to: number }) {
+  const [value, setValue] = useState(() => (prefersStillness() ? to : 0))
+  useEffect(() => {
+    if (prefersStillness()) return setValue(to)
+    const start = performance.now()
+    let frame = requestAnimationFrame(function step(now) {
+      const t = Math.min(1, Math.max(0, (now - start) / 900))
+      setValue(Math.round(to * (1 - (1 - t) ** 3)))
+      if (t < 1) frame = requestAnimationFrame(step)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [to])
+  return <>{formatNumber(value)}</>
 }
 
 function Waiting({ repo }: { repo: Repo }) {
@@ -130,52 +196,5 @@ function Waiting({ repo }: { repo: Repo }) {
         </>
       )}
     </li>
-  )
-}
-
-function ImportForm() {
-  const client = useQueryClient()
-  const navigate = useNavigate()
-  const [url, setUrl] = useState('')
-  const importRepo = useMutation({
-    mutationFn: api.importRepo,
-    onSuccess: (repo) => {
-      client.setQueryData(['repo', repo.id], repo)
-      client.invalidateQueries({ queryKey: ['repos'] })
-      navigate(`/repositorios/${repo.id}`)
-    },
-  })
-
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    importRepo.mutate(url.trim())
-  }
-
-  return (
-    <form onSubmit={submit} noValidate>
-      <label htmlFor="url">Endereço de um repositório público no GitHub</label>
-      <div className="import-row">
-        <input
-          id="url"
-          type="url"
-          value={url}
-          placeholder="https://github.com/dono/nome"
-          aria-describedby="url-error"
-          aria-invalid={importRepo.isError}
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(event) => {
-            setUrl(event.target.value)
-            importRepo.reset()
-          }}
-        />
-        <button type="submit" className="primary" disabled={importRepo.isPending}>
-          Importar
-        </button>
-      </div>
-      <p id="url-error" className="field-error" aria-live="polite">
-        {importRepo.error?.message}
-      </p>
-    </form>
   )
 }
