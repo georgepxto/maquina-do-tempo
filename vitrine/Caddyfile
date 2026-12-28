@@ -1,0 +1,32 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+# A plataforma de hospedagem diz a porta em PORT e cuida do HTTPS.
+:{$PORT:3000} {
+	encode zstd gzip
+
+	header {
+		Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	root * /srv
+
+	# Um dado que não existe precisa dar 404, e não a página.
+	handle /dados/* {
+		header Cache-Control "public, max-age=300"
+		file_server
+	}
+
+	handle {
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server
+	}
+}

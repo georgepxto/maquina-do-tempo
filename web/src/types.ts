@@ -67,6 +67,12 @@ export interface Answer {
   evidencias: Evidence[]
 }
 
+/** As respostas que a IA deu antes, para o site que não tem IA. */
+export interface Recording {
+  gravado_em: string | null
+  respostas: Answer[]
+}
+
 export interface Question {
   texto: string
   arquivo: string | null

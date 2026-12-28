@@ -2,4 +2,9 @@
 !api/app
 !api/requirements.txt
 !db
+!web
+!vitrine/Caddyfile
+!vitrine/dados
 **/__pycache__
+**/node_modules
+web/dist*

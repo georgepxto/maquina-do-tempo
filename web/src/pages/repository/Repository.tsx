@@ -5,7 +5,9 @@ import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 
 import { api } from '../../api'
 import { Notice } from '../../components/Notice'
 import { TopBar } from '../../components/TopBar'
+import { recorded } from '../../lib/access'
 import { isBusy, pollEvery } from '../../lib/format'
+import { prefersStillness } from '../../lib/motion'
 import { trunkOf, type Trunk } from '../../lib/trunk'
 import type { Answer, Commit, Repo } from '../../types'
 import { Growing, Waiting } from './Arrival'
@@ -85,8 +87,16 @@ function Workspace({ repo, commits }: { repo: Repo; commits: Commit[] }) {
   const trunk = useMemo(() => trunkOf(repo, commits), [repo, commits])
 
   const ask = useMutation({
-    mutationFn: (texto: string) =>
-      api.ask(repo.id, {
+    mutationFn: async (texto: string) => {
+      if (recorded) {
+        // A luz passa uma vez pelo tronco antes de a resposta aparecer.
+        const pause = new Promise((resolve) => setTimeout(resolve, prefersStillness() ? 0 : 700))
+        const [{ respostas }] = await Promise.all([api.recording(repo.id), pause])
+        const found = respostas.find((a) => a.texto === texto)
+        if (!found) throw new Error('Esta pergunta não foi gravada.')
+        return found
+      }
+      return api.ask(repo.id, {
         texto,
         arquivo: file,
         ate: limit === null ? null : commits[limit]!.data,
@@ -94,9 +104,10 @@ function Workspace({ repo, commits }: { repo: Repo; commits: Commit[] }) {
           .slice(0, Math.min(3, conversationSize))
           .reverse()
           .map((a) => ({ pergunta: a.texto, resposta: a.resposta })),
-      }),
+      })
+    },
     onSuccess: (answer) => {
-      setAnswers((previous) => [answer, ...previous])
+      setAnswers((previous) => [answer, ...previous.filter((a) => a.id !== answer.id)])
       setConversationSize((size) => size + 1)
       setShown(answer.id)
     },

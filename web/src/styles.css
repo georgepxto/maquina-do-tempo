@@ -1755,6 +1755,7 @@ input[type='range'] {
 
   .questions .result,
   .questions .memory,
+  .questions .recorded,
   .questions .others:not(.samples) {
     order: 2;
   }
@@ -1769,6 +1770,7 @@ input[type='range'] {
 
   .samples {
     flex-flow: row nowrap;
+    min-height: 52px; /* a lista pode chegar depois, e o tronco não pode mudar de lugar */
     gap: 10px;
     margin: 0 calc(var(--gutter) * -1);
     padding: 4px var(--gutter);

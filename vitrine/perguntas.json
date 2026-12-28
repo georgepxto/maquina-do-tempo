@@ -1,0 +1,41 @@
+[
+  {
+    "repositorio": "georgepxto/Portfolio",
+    "perguntas": [
+      "Quando mudou para Astro?",
+      "Por que a página travava?",
+      "Quando entrou a versão em inglês?",
+      "O que este projeto faz?",
+      "Quais foram as maiores mudanças?",
+      "Qual arquivo mais mudou no projeto?",
+      "O projeto ficou parado em algum período?",
+      "O site já foi feito em WordPress?"
+    ]
+  },
+  {
+    "repositorio": "georgepxto/wireless-battery-rust",
+    "perguntas": [
+      "Por que o Bluetooth parou de usar a busca do Windows?",
+      "Por que a licença mudou para GPL-3.0?",
+      "Como o projeto evoluiu?",
+      "Por que o HeadsetControl só é consultado a cada 3 minutos?",
+      "Por que o hidapi foi removido?",
+      "Por que foi criado um histórico de bateria?",
+      "Quando o app passou a ler o DualSense?",
+      "Por que o projeto usa React?"
+    ]
+  },
+  {
+    "repositorio": "matheusmongarde/zapflow",
+    "perguntas": [
+      "O que este projeto faz?",
+      "Quais foram as maiores mudanças?",
+      "Como o projeto era no começo?",
+      "Como funciona a pausa da IA quando o atendente responde?",
+      "O que já foi feito de segurança?",
+      "Quando adicionaram o Docker?",
+      "Que banco de dados usa?",
+      "Qual foi o maior commit?"
+    ]
+  }
+]

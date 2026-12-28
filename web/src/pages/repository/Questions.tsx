@@ -6,6 +6,7 @@ import { api } from '../../api'
 import { Notice } from '../../components/Notice'
 import { TrunkPicker } from '../../components/TrunkPicker'
 import { Verdict } from '../../components/Verdict'
+import { recorded } from '../../lib/access'
 import { formatDay, formatNumber, isReading, readingShare, readingText, shortHash } from '../../lib/format'
 import { samplesFor } from '../../lib/samples'
 import { bringIntoView, isNarrow } from '../../lib/screen'
@@ -50,12 +51,13 @@ export function Questions() {
 
   const fresh = !answer && !ask.isPending && !ask.error
   const others = answers.filter((a) => a.id !== answer?.id)
+  const asked = ask.isPending ? ask.variables : answer?.texto
 
   return (
     <main className={fresh ? 'split questions is-fresh' : 'split questions'} ref={page}>
       <div className="side">
         <h1 className={fresh ? undefined : 'visually-hidden'}>O que você quer saber sobre este código?</h1>
-        <form
+        {!recorded && <form
           className="ask"
           onSubmit={(event: FormEvent) => {
             event.preventDefault()
@@ -104,9 +106,10 @@ export function Questions() {
           {isReading(repo) && (
             <p className="note">{readingText(repo)} Já dá para perguntar, mas a resposta pode sair incompleta.</p>
           )}
-        </form>
+        </form>}
 
-        {fresh && (
+        {recorded && fresh && <Recorded asked={asked} onAsk={submit} />}
+        {!recorded && fresh && (
           <div className="others samples">
             <h2>Experimente</h2>
             {samplesFor(repo.dono, repo.nome).map((sample) => (
@@ -132,7 +135,7 @@ export function Questions() {
           )}
         </div>
 
-        {!ask.isPending && continuing && (
+        {!recorded && !ask.isPending && continuing && (
           <p className="note memory">
             A IA lembra das últimas perguntas.{' '}
             <button type="button" className="link" onClick={restart}>
@@ -140,7 +143,8 @@ export function Questions() {
             </button>
           </p>
         )}
-        {!ask.isPending && others.length > 0 && (
+        {recorded && !fresh && <Recorded asked={asked} onAsk={submit} />}
+        {!recorded && !ask.isPending && others.length > 0 && (
           <div className="others">
             <h2>Outras perguntas desta visita</h2>
             {others.map((a) => (
@@ -153,6 +157,38 @@ export function Questions() {
       </div>
       <TrunkSide />
     </main>
+  )
+}
+
+/** No site sem IA, a pessoa escolhe entre as perguntas que ela já respondeu. */
+function Recorded({ asked, onAsk }: { asked: string | undefined; onAsk: (question: string) => void }) {
+  const { repo } = useRepository()
+  const recording = useQuery({ queryKey: ['recording', repo.id], queryFn: () => api.recording(repo.id) })
+  const { gravado_em: day, respostas = [] } = recording.data ?? {}
+  return (
+    <>
+      <div className="others samples">
+        <h2>{asked ? 'Outras perguntas' : 'Escolha uma pergunta'}</h2>
+        {respostas
+          .filter((a) => a.texto !== asked)
+          .map((a) => (
+            <button key={a.id} type="button" onClick={() => onAsk(a.texto)}>
+              {a.texto}
+            </button>
+          ))}
+      </div>
+      {recording.error && <p className="note recorded">{recording.error.message}</p>}
+      {recording.data && (
+        <p className="note recorded">
+          {day ? `Respostas dadas pela IA em ${formatDay(`${day}T12:00`)} e gravadas.` : 'As respostas ainda não foram gravadas.'}{' '}
+          Para perguntar o que quiser,{' '}
+          <a href="https://github.com/georgepxto/maquina-do-tempo#rodar-no-windows" target="_blank" rel="noreferrer">
+            rode o projeto no seu computador
+          </a>
+          .
+        </p>
+      )}
+    </>
   )
 }
 
@@ -214,13 +250,15 @@ function Searching({ question, total }: { question: string; total: number }) {
     <>
       <h2 className="asked">{question}</h2>
       <p className="searching" role="status">
-        Procurando em {formatNumber(total)} commits
+        {recorded ? 'Abrindo a resposta' : `Procurando em ${formatNumber(total)} commits`}
       </p>
-      <p className="muted">
-        {seconds < 25
-          ? `${seconds} s. Costuma levar uns 10.`
-          : `${seconds} s. A primeira pergunta demora mais, porque o modelo ainda está sendo carregado.`}
-      </p>
+      {!recorded && (
+        <p className="muted">
+          {seconds < 25
+            ? `${seconds} s. Costuma levar uns 10.`
+            : `${seconds} s. A primeira pergunta demora mais, porque o modelo ainda está sendo carregado.`}
+        </p>
+      )}
     </>
   )
 }
@@ -363,14 +401,16 @@ function TrunkSide() {
               <span title={commit.titulo}>{commit.titulo}</span>
             </div>
             <div className="picked-actions">
-              <button
-                type="button"
-                className="secondary"
-                disabled={playing || shown === last || limit === shown}
-                onClick={() => setLimit(shown)}
-              >
-                {limit === shown ? 'Perguntando até aqui' : 'Perguntar até aqui'}
-              </button>
+              {!recorded && (
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={playing || shown === last || limit === shown}
+                  onClick={() => setLimit(shown)}
+                >
+                  {limit === shown ? 'Perguntando até aqui' : 'Perguntar até aqui'}
+                </button>
+              )}
               <button type="button" className="primary" disabled={playing} onClick={() => open(shown)}>
                 Abrir commit
               </button>

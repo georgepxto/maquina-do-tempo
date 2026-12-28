@@ -90,3 +90,26 @@ jobs:
       - name: Mostrar os registros
         if: failure()
         run: docker compose logs --no-color
+
+  vitrine:
+    name: Site de portfólio
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t vitrine .
+      - name: Subir com o mínimo de permissões
+        run: |
+          docker run -d --name vitrine -e PORT=4000 -p 4000:4000 --memory 128m \
+            --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /tmp vitrine
+          for _ in $(seq 20); do curl -fsS -o /dev/null http://127.0.0.1:4000/ && break; sleep 1; done
+      - name: Conferir as páginas e os dados
+        run: |
+          site=http://127.0.0.1:4000
+          curl -fsS $site/ | grep -q '<div id="root">'
+          curl -fsS $site/repositorios/1 | grep -q '<div id="root">'
+          curl -fsS $site/dados/repositorios.json | python3 -c 'import json, sys; assert len(json.load(sys.stdin)) == 3'
+          test "$(curl -s -o /dev/null -w '%{http_code}' $site/dados/nada.json)" = 404
+          docker stats --no-stream vitrine
+      - if: failure()
+        run: docker logs vitrine

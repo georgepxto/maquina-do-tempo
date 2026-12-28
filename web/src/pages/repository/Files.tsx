@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../../api'
+import { recorded } from '../../lib/access'
 import { Notice } from '../../components/Notice'
 import { TrunkSlot } from '../../components/Stage'
 import { formatDay, formatNumber, plural } from '../../lib/format'
@@ -137,18 +138,20 @@ function Cores({ files }: { files: RepoFile[] }) {
             </li>
           ))}
         </ul>
-        <div className="actions">
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              setFile(selected.caminho)
-              navigate(`/repositorios/${repo.id}`)
-            }}
-          >
-            Perguntar sobre este arquivo
-          </button>
-        </div>
+        {!recorded && (
+          <div className="actions">
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                setFile(selected.caminho)
+                navigate(`/repositorios/${repo.id}`)
+              }}
+            >
+              Perguntar sobre este arquivo
+            </button>
+          </div>
+        )}
       </div>
     </main>
   )

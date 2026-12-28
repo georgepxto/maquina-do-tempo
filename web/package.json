@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "app": "vite build --mode pc --outDir dist-pc --logLevel warn && vite preview --outDir dist-pc --open http://127.0.0.1:5173",
     "preview": "vite preview",
+    "vitrine": "vite build --mode vitrine --outDir dist-vitrine && node -e \"require('node:fs').cpSync('../vitrine/dados', 'dist-vitrine/dados', { recursive: true })\" && vite preview --outDir dist-vitrine",
     "test": "vitest run"
   },
   "dependencies": {

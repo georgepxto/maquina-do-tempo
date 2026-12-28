@@ -140,7 +140,9 @@ São mais de 150 testes, com um banco separado e a IA simulada. A qualidade das 
 
 ## Situação
 
-O projeto roda completo no computador. A configuração para VPS está pronta e os containers são testados no GitHub Actions, mas ele ainda não está publicado.
+O projeto completo, com a IA, roda no computador. A configuração para um servidor está pronta, e os containers são testados no GitHub Actions.
+
+Para o portfólio há uma [versão separada](docs/portfolio.md), sem IA: três repositórios e respostas que a IA deu antes, gravadas.
 
 Fora desta versão: repositórios privados, issues, pull requests e repositórios com mais de 500 commits.
 
@@ -151,5 +153,6 @@ api/          API, serviços e testes
 web/          tela
 db/           tabelas e migrações
 avaliacao/    perguntas com resposta conhecida e resultados
-docs/         planejamento e guia de publicação
+vitrine/      dados do site de portfólio, com respostas gravadas
+docs/         planejamento e guias de publicação
 ```

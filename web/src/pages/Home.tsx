@@ -6,7 +6,7 @@ import { api } from '../api'
 import { Notice } from '../components/Notice'
 import { TrunkSlot, useStage } from '../components/Stage'
 import { TopBar } from '../components/TopBar'
-import { canImport } from '../lib/access'
+import { canImport, recorded } from '../lib/access'
 import { byGrowth, formatDay, formatNumber, isReading, plural, pollEvery, readingText } from '../lib/format'
 import { prefersStillness } from '../lib/motion'
 import { samplesFor } from '../lib/samples'
@@ -45,7 +45,9 @@ export function Home() {
           ))}
         </h1>
         <div className="home-intro">
-          <p className="lead">Cada commit vira um anel. Pergunte em português, e veja em qual anel está a prova.</p>
+          <p className="lead">
+            Cada commit vira um anel. {recorded ? 'Escolha uma pergunta' : 'Pergunte em português'}, e veja em qual anel está a prova.
+          </p>
           {ready.length > 0 && (
             <p className="home-total">
               {plural(ready.length, 'repositório', 'repositórios')},{' '}

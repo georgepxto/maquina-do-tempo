@@ -1,4 +1,5 @@
-import type { Answer, Commit, CommitDetail, Question, Repo, RepoFile } from './types'
+import { recorded } from './lib/access'
+import type { Answer, Commit, CommitDetail, Question, Recording, Repo, RepoFile } from './types'
 
 export class ApiError extends Error {
   constructor(
@@ -10,6 +11,7 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  if (recorded) return read<T>(path)
   let response: Response
   try {
     response = await fetch(`/api${path}`, init)
@@ -28,6 +30,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   throw new ApiError('A API não respondeu. Confira se ela está ligada.', response.status)
 }
 
+/** Os arquivos gravados têm o mesmo caminho da API, com .json no fim. */
+async function read<T>(path: string): Promise<T> {
+  const response = await fetch(`/dados${path}.json`).catch(() => null)
+  if (response?.ok) return response.json()
+  if (response?.status === 404) throw new ApiError('Isto não existe neste site.', 404)
+  throw new ApiError('Os dados não carregaram. Confira a internet e tente de novo.', response?.status ?? 0)
+}
+
 const post = (body: unknown): RequestInit => ({
   method: 'POST',
   headers: { 'content-type': 'application/json' },
@@ -36,7 +46,12 @@ const post = (body: unknown): RequestInit => ({
 
 export const api = {
   repos: () => request<Repo[]>('/repositorios'),
-  repo: (id: number) => request<Repo>(`/repositorios/${id}`),
+  repo: async (id: number) => {
+    if (!recorded) return request<Repo>(`/repositorios/${id}`)
+    const repo = (await read<Repo[]>('/repositorios')).find((r) => r.id === id)
+    if (!repo) throw new ApiError('Este repositório não existe neste site.', 404)
+    return repo
+  },
   importRepo: (url: string) => request<Repo>('/repositorios', post({ url })),
   removeRepo: (id: number) => request<void>(`/repositorios/${id}`, { method: 'DELETE' }),
   commits: (id: number) => request<Commit[]>(`/repositorios/${id}/commits`),
@@ -44,4 +59,5 @@ export const api = {
   files: (id: number) => request<RepoFile[]>(`/repositorios/${id}/arquivos`),
   ask: (id: number, question: Question) =>
     request<Answer>(`/repositorios/${id}/perguntas`, post(question)),
+  recording: (id: number) => read<Recording>(`/repositorios/${id}/perguntas`),
 }

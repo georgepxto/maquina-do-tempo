@@ -327,7 +327,7 @@ O dia só termina quando o critério "Pronto quando" for cumprido.
 - **Pronto quando:** o resumo chega no seu Telegram.
 
 **Dia 15. Fechamento**
-- [ ] Modo demonstração e README com diagrama, decisões e resultados da avaliação
+- [x] Modo demonstração, em `docs/portfolio.md`, e README com diagrama, decisões e resultados da avaliação
 - [ ] Projeto no portfólio `/dev`
 - **Pronto quando:** outra pessoa consegue rodar o projeto seguindo o README.
 

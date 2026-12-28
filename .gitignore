@@ -7,7 +7,9 @@ __pycache__/
 node_modules/
 dist/
 dist-pc/
+dist-vitrine/
 
 # Segredos e dados locais
 .env
-dados/
+/dados/
+vitrine/dados-novo/
